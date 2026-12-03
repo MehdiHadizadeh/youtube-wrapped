@@ -1,0 +1,359 @@
+<script lang="ts">
+  import type { Slide, StoryData } from "./slides";
+  import Thumb from "../ui/Thumb.svelte";
+  import DayGrid from "./DayGrid.svelte";
+  import Avatar from "../ui/Avatar.svelte";
+  import { num, pct, monthName, weekdayName, weekdayShort, hh, partOfDay, makeFmt, clockOf, countUp } from "../format";
+
+  let { slide, data, timeZone, onShare, onReplay, onYears }: {
+    slide: Slide; data: StoryData; timeZone: string;
+    onShare: () => void; onReplay: () => void; onYears: () => void;
+  } = $props();
+
+  let fmt = $derived(makeFmt(timeZone));
+  let r = $derived(data.report);
+  let all = $derived(data.scope === "all");
+  let live = $derived(r.totals.videos - r.totals.removed);
+  let when = $derived(all ? `Since ${fmt.monthYear(r.start)}` : "This year");
+  let showRule = $state(false);
+  const vid = (url: string) => url.match(/[?&]v=([\w-]+)/)?.[1] ?? url.match(/(?:shorts\/|youtu\.be\/)([\w-]+)/)?.[1] ?? null;
+
+  let daysOffered = $derived.by(() => {
+    const span = Math.round((r.end - r.start) / 86400000) + 1;
+    if (all) return { n: span, partial: false };
+    const y = data.scope as number;
+    const full = Math.round((Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / 86400000);
+    return span < full - 14 ? { n: span, partial: true } : { n: full, partial: false };
+  });
+  let busiest = $derived(r.volume.reduce((a, b) => (b.count > a.count ? b : a), r.volume[0]));
+  let quietest = $derived(r.volume.filter((m) => m.count > 0).reduce((a, b) => (b.count < a.count ? b : a), busiest));
+  let maxMonth = $derived(Math.max(1, ...r.volume.map((m) => m.count)));
+  let maxDay = $derived(Math.max(1, ...r.weekdays));
+  let bigYear = $derived(data.years.reduce((a, b) => (b.plays > a.plays ? b : a), data.years[0] ?? { year: 0, plays: 0 }));
+  let maxYear = $derived(Math.max(1, ...data.years.map((y) => y.plays)));
+  let top = $derived(r.topChannels[0]);
+  let newThisYear = $derived(!all && top && new Date(top.first).getUTCFullYear() === data.scope);
+</script>
+
+<div class="slide f-{slide.field}" class:scan={slide.field === "signal"}>
+  {#if slide.kind === "year"}
+    <p class="hand lead">{when} you pressed play</p>
+    <p class="brand hero" style="--n:{num(r.totals.videos).length}" use:countUp={{ to: r.totals.videos }}>{num(r.totals.videos)}</p>
+    <p class="hand lead">times.</p>
+    <div class="row">
+      <div class="lab tilt-l">
+        <p class="cap mute">Showed up on</p>
+        <p class="brand mid">{num(r.totals.activeDays)}</p>
+        <p class="cap">of {num(daysOffered.n)} days{daysOffered.partial ? " in your file" : ""}</p>
+      </div>
+      {#if r.streak && r.streak.days >= 2}
+        <div class="stk sticker tilt-r" style="background:var(--sticker);color:var(--case)">
+          <span class="s-sm">Longest<br />streak</span><b class="s-lg">{r.streak.days}</b><span class="s-sm">days</span>
+        </div>
+      {/if}
+    </div>
+    {#if r.streak && r.streak.days >= 2}<p class="note foot">Streak: {fmt.dayKey(r.streak.start, all)} to {fmt.dayKey(r.streak.end, all)}</p>{/if}
+
+  {:else if slide.kind === "grid"}
+    <p class="hand lead">Your year, day by day</p>
+    <dl class="facts">
+      {#if r.busiestDay}<div class="fact top"><dt>Busiest day</dt><dd>{fmt.dayKey(r.busiestDay.key)} · {num(r.busiestDay.count)}</dd></div>{/if}
+      <div class="fact"><dt>Busiest month</dt><dd>{monthName(busiest.month).slice(0, 3)} · {num(busiest.count)}</dd></div>
+      {#if r.streak && r.streak.days >= 2}<div class="fact run"><dt>Streak</dt><dd>{r.streak.days} days</dd></div>{/if}
+    </dl>
+    <DayGrid year={data.scope as number} daily={r.daily} busiest={r.busiestDay?.key ?? null} streak={r.streak && r.streak.days >= 2 ? r.streak : null} />
+
+  {:else if slide.kind === "shorts"}
+    {@const sf = r.shortsFeed}
+    <p class="hand lead">And then there was the scroll</p>
+    <p class="brand hero" style="--n:{num(sf.plays).length}" use:countUp={{ to: sf.plays }}>{num(sf.plays)}</p>
+    <p class="body-lg">plays look like Shorts, {pct(sf.plays / Math.max(1, r.totals.videos))} of everything. We keep them out of your sittings and top creators, so a feed can't pick your favourites.</p>
+    {#if sf.longest}
+      <div class="lab tilt-l">
+        <p class="cap mute">Longest scroll</p>
+        <p class="brand mid">{num(sf.longest.count)} <span class="unit-md">in a row</span></p>
+        <p class="cap">{fmt.date(sf.longest.start)}, {fmt.time(sf.longest.start)} to {fmt.time(sf.longest.end)}</p>
+      </div>
+    {/if}
+
+  {:else if slide.kind === "first" && r.firstPlay}
+    {@const f = r.firstPlay}
+    <p class="hand lead">{all ? "The first tape in your file" : `Your first play of ${data.label}`}</p>
+    <p class="brand mid-xl">{fmt.date(f.t)}, {fmt.time(f.t)}</p>
+    <Thumb id={f.id} alt="" on={data.thumbs} tilt={-1.5} />
+    <div class="lab tilt-r wide">
+      <p class="hand title" dir="auto">{f.title}</p>
+      {#if f.channel}<p class="cap mute" dir="auto">{f.channel}</p>{/if}
+    </div>
+
+  {:else if slide.kind === "hour" && r.peak}
+    <p class="hand lead">Your timer was set to</p>
+    <div class="timer">
+      <div class="osd timer-top"><span>{weekdayShort(r.peak.weekday)}</span><span>weekly</span></div>
+      <p class="brand clock">{hh(r.peak.hour)}</p>
+    </div>
+    <p class="body-lg">{r.peak.hour < 5 ? `${weekdayName(r.peak.weekday)} after midnight was yours.` : `${weekdayName(r.peak.weekday)} ${partOfDay(r.peak.hour)} were yours.`} {pct(r.night.evening)} of your plays started after 22:00.</p>
+    <div class="bars" aria-label="Plays by weekday">
+      {#each r.weekdays as n, d}
+        <div class="bar-col">
+          <i style:height="{Math.max(4, (n / maxDay) * 100)}%" class:peak={d === r.peak.weekday}></i>
+          <span class="axis">{weekdayShort(d)[0]}</span>
+        </div>
+      {/each}
+    </div>
+    {#if r.night.latest}<p class="hand foot-hand foot">Latest night: {clockOf(r.night.latest.minute)}, {fmt.day(r.night.latest.t)}.</p>{/if}
+
+  {:else if slide.kind === "binge" && r.sessions.longest}
+    {@const s = r.sessions.longest}
+    <p class="hand lead">Your longest sitting, Shorts not counted</p>
+    <p class="brand hero" style="--n:{String(s.count).length + 3}"><span use:countUp={{ to: s.count }}>{s.count}</span> <span class="unit-lg">videos</span></p>
+    <p class="body-lg">{fmt.date(s.start)}, {fmt.time(s.start)} to {fmt.time(s.end)}, never more than 30 minutes between plays.</p>
+    <div class="pair">
+      <div class="pair-item">
+        <Thumb id={vid(s.first.url)} alt="" on={data.thumbs} tilt={-2} />
+        <p class="cap">Started with</p>
+        <p class="clip" dir="auto">{s.first.title}</p>
+      </div>
+      <div class="pair-item">
+        <Thumb id={vid(s.last.url)} alt="" on={data.thumbs} tilt={1.5} />
+        <p class="cap">Ended on</p>
+        <p class="clip" dir="auto">{s.last.title}</p>
+      </div>
+    </div>
+    {#if r.sessions.binges > 1}<p class="note foot">{num(r.sessions.binges)} sittings of 20+ videos</p>{/if}
+
+  {:else if slide.kind === "months"}
+    <p class="hand lead">Your busiest month</p>
+    <p class="brand big">{monthName(busiest.month)}</p>
+    <p class="body-lg">{num(busiest.count)} plays. The quietest was {monthName(quietest.month)}, with {num(quietest.count)}.</p>
+    <div class="bars months" aria-label="Plays by month">
+      {#each r.volume as m}
+        <div class="bar-col">
+          <i style:height="{Math.max(3, (m.count / maxMonth) * 100)}%" class:peak={m.month === busiest.month}></i>
+          <span class="axis">{monthName(m.month)[0]}</span>
+        </div>
+      {/each}
+    </div>
+
+  {:else if slide.kind === "years"}
+    <p class="hand lead">Your biggest year</p>
+    <p class="brand hero" style="--n:4">{bigYear.year}</p>
+    <p class="body-lg">{num(bigYear.plays)} plays in one year. Here is every year on the tape.</p>
+    <div class="bars months" style="--cols:{data.years.length}" aria-label="Plays by year">
+      {#each [...data.years].sort((a, b) => a.year - b.year) as y}
+        <div class="bar-col">
+          <i style:height="{Math.max(3, (y.plays / maxYear) * 100)}%" class:peak={y.year === bigYear.year}></i>
+          <span class="axis">’{String(y.year).slice(2)}</span>
+        </div>
+      {/each}
+    </div>
+
+  {:else if slide.kind === "ads"}
+    {@const a = r.ads}
+    <p class="osd brk">Commercial break</p>
+    <p class="hand lead">Before your feature presentation, you sat through</p>
+    <p class="brand hero ads" style="--n:{num(a.count).length}" use:countUp={{ to: a.count }}>{num(a.count)}</p>
+    <p class="hand lead">ads.</p>
+    <div class="row">
+      <div class="lab tilt-l">
+        <p class="brand mid">{Math.round(a.per100)}</p>
+        <p class="cap">for every 100 videos</p>
+      </div>
+      {#if a.top[0]}
+        <div class="stk sticker tilt-r" style="background:var(--label);color:var(--case)"><span class="s-sm">Seen</span><b class="s-lg">{a.top[0].count}×</b><span class="s-sm">same ad</span></div>
+      {/if}
+    </div>
+    {#if a.top[0] && data.thumbs && vid(a.top[0].url)}
+      <div class="ad-tv"><Thumb id={vid(a.top[0].url)} alt="" on={true} tilt={-2} /><p class="cap">The one you saw {a.top[0].count} times</p></div>
+    {/if}
+
+  {:else if slide.kind === "shelf"}
+    <h2 class="brand big">Most<br />rented</h2>
+    <ol class="shelf">
+      {#each r.topChannels.slice(0, 5) as c, i}
+        <li class="spine" class:one={i === 0} style="--d:{(4 - i) * 90}ms">
+          <span class="rank brand">{i + 1}</span>
+          <span class="face"><Avatar url={c.url ?? c.key} name={c.name} size={i === 0 ? 52 : 36} on={data.thumbs} /></span>
+          <span class="name hand" dir="auto">{c.name}</span>
+          <span class="plays brand">{num(c.count)}</span>
+        </li>
+      {/each}
+    </ol>
+    <p class="note foot">Videos per creator, {data.label}. Shorts not counted.</p>
+
+  {:else if slide.kind === "topone" && top}
+    <p class="hand lead">Number one on your shelf</p>
+    <div class="who">
+      <Avatar url={top.url ?? top.key} name={top.name} size={112} on={data.thumbs} />
+      <p class="brand big name1" dir="auto">{top.name}</p>
+    </div>
+    <div class="row">
+      <div class="lab tilt-l"><p class="brand mid">{num(top.count)}</p><p class="cap">plays</p></div>
+      <div class="stk sticker tilt-r" style="background:var(--label);color:var(--case)"><b class="s-lg">{pct(top.count / Math.max(1, r.totals.long))}</b><span class="s-sm">of your<br />videos</span></div>
+    </div>
+    <p class="body-lg">{newThisYear ? `New this year: you first watched them on ${fmt.date(top.first)}.` : `Watching since ${fmt.date(top.first)}.`}</p>
+
+  {:else if slide.kind === "rewatch" && r.rewatched[0]}
+    {@const v = r.rewatched[0]}
+    <p class="hand lead">On repeat</p>
+    <div class="repeat">
+      <Thumb id={v.id} alt="" on={data.thumbs} tilt={-2} />
+      <div class="stk sticker count" style="background:var(--sticker);color:var(--case)"><b class="s-lg">{v.count}×</b></div>
+    </div>
+    <div class="lab tilt-r wide"><p class="hand title big-title" dir="auto">{v.title}</p>{#if v.channel}<p class="cap mute" dir="auto">{v.channel}</p>{/if}</div>
+    <p class="body-lg">The one video you kept coming back to.</p>
+
+  {:else if slide.kind === "discover"}
+    <p class="hand lead">New on your shelf</p>
+    <p class="brand hero" style="--n:{num(r.totals.newChannels).length}" use:countUp={{ to: r.totals.newChannels }}>{num(r.totals.newChannels)}</p>
+    <p class="body-lg">creators you watched for the first time this year. The ones that stuck:</p>
+    <div class="labels">
+      {#each r.discoveries.slice(0, 3) as c, i}
+        <div class="lab {i % 2 ? 'tilt-r indent' : 'tilt-l'} kv"><p class="hand title" dir="auto">{c.name}</p><p class="brand kv-n">{num(c.count)}</p></div>
+      {/each}
+    </div>
+
+  {:else if slide.kind === "loyal" && r.loyal[0]}
+    {@const c = r.loyal[0]}
+    <p class="hand lead">Your longest relationship</p>
+    <div class="who">
+      <Avatar url={c.url ?? c.key} name={c.name} size={112} on={data.thumbs} />
+      <p class="brand big name1" dir="auto">{c.name}</p>
+    </div>
+    <p class="body-lg">From {fmt.date(c.first)} to {fmt.date(c.last)}: {num(c.total)} plays.</p>
+    {#if r.ghosts[0]}<p class="note foot" dir="auto">You ghosted <bdi>{r.ghosts[0].name}</bdi> after {num(r.ghosts[0].total)} plays. Last seen {fmt.date(r.ghosts[0].last)}.</p>{/if}
+
+  {:else if slide.kind === "search" && data.search}
+    {@const s = data.search}
+    <p class="hand lead">You asked YouTube</p>
+    <p class="brand hero" style="--n:{num(s.count).length}" use:countUp={{ to: s.count }}>{num(s.count)}</p>
+    <p class="hand lead">questions.</p>
+    <div class="labels">
+      {#if s.first}<div class="lab tilt-l"><p class="cap mute">First search, {all ? fmt.date(s.first.t) : fmt.day(s.first.t)}</p><p class="hand title" dir="auto">{s.first.query}</p></div>{/if}
+      {#if s.top}<div class="lab tilt-r indent"><p class="cap mute">Asked {s.top.n} times</p><p class="hand title" dir="auto">{s.top.query}</p></div>{/if}
+    </div>
+    <p class="note foot">Never shown on your share card.</p>
+
+  {:else if slide.kind === "verdict"}
+    <p class="osd kick">Genre</p>
+    <h2 class="brand big verdict">{data.archetype.name}</h2>
+    <div class="labels">
+      {#each data.archetype.facts as f, i}
+        <div class="lab {i % 2 ? 'tilt-r indent' : 'tilt-l'}"><p class="hand title">{f}</p></div>
+      {/each}
+    </div>
+    <button class="rule" aria-expanded={showRule} onclick={() => (showRule = !showRule)}>{showRule ? "Hide the rule" : "How we decided"}</button>
+    {#if showRule}<p class="rulebox" role="note">{data.archetype.rule}</p>{/if}
+
+  {:else if slide.kind === "outro"}
+    <p class="osd kick">End of tape</p>
+    <h2 class="brand big">Be kind,<br />rewind.</h2>
+    <p class="body-lg">Make the tape-case card for {data.label}. You choose what it shows before anything is saved.</p>
+    <div class="actions">
+      <button class="primary" onclick={onShare}>Make my card</button>
+      <button class="secondary" onclick={onReplay}>Watch again</button>
+      <button class="secondary" onclick={onYears}>Pick another tape</button>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; justify-content: center; gap: 14px;
+    padding: 84px 20px 64px;
+    overflow: hidden;
+  }
+  .slide > * { position: relative; z-index: 2; }
+  .slide > .foot { position: absolute; left: 20px; right: 20px; bottom: 22px; }
+
+  /* Readable sizes: handwriting only large, data in Archivo, pixel type only for short labels. */
+  .lead { font-size: 26px; }
+  .hero { font-size: min(calc(118cqw / var(--n, 5)), 124px); }
+  .big { font-size: clamp(40px, 13cqw, 58px); text-wrap: balance; }
+  .mid { font-size: 44px; }
+  .mid-xl { font-size: clamp(30px, 9cqw, 40px); }
+  .unit-lg { font-size: 0.4em; letter-spacing: 0; }
+  .unit-md { font-size: 0.45em; letter-spacing: 0; white-space: nowrap; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; margin: 0; }
+  .fact { display: grid; gap: 1px; background: var(--case); color: var(--paper); padding: 6px 8px 7px; border-radius: 4px; }
+  .fact dt { font-size: 12px; font-weight: 700; opacity: 0.75; }
+  .fact dd { margin: 0; font-family: var(--f-brand); font-weight: 900; font-style: italic; font-stretch: 105%; font-size: 15px; white-space: nowrap; }
+  .fact.top dd { color: var(--label); }
+  .fact.run dd { color: var(--sticker); }
+  .cap { font-size: 14px; font-weight: 700; letter-spacing: 0.01em; line-height: 1.25; }
+  .note { font-size: 15px; font-weight: 600; line-height: 1.35; }
+  .mute { color: var(--paper-mute); }
+  .kick { font-size: 14px; opacity: 0.75; }
+  .brk { align-self: flex-start; background: var(--label); color: var(--case); padding: 6px 10px; font-size: 14px; }
+  .ads { color: var(--sticker); }
+  .ad-tv { width: 62%; display: grid; gap: 8px; margin-top: 6px; }
+  .cover { display: grid; gap: 8px; }
+  .who { display: grid; justify-items: start; gap: 14px; }
+  .face { padding-left: 10px; display: grid; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+  .tilt-l { transform: rotate(-2deg); }
+  .tilt-r { transform: rotate(1.5deg); }
+  .indent { margin-left: 22px; }
+  .sticker { width: 122px; height: 122px; }
+  .tilt-r.sticker { transform: rotate(8deg); }
+  .s-sm { font-size: 13px; }
+  .s-lg { font-size: 38px; margin: 2px 0; }
+  .foot-hand { font-size: 23px; }
+  .body-sm { font-size: 16px; line-height: 1.45; opacity: 0.92; }
+  /* The rule opens as a note pinned to the bottom, out of the flow, so nothing on the slide moves. */
+  .slide > .rulebox { position: absolute; left: 20px; right: 20px; bottom: 22px; z-index: 3; background: var(--paper); color: var(--case); padding: 12px 14px; font-size: 15px; line-height: 1.4; font-weight: 600; box-shadow: 0 10px 24px rgb(0 0 0 / 0.35); }
+  @media (prefers-reduced-motion: no-preference) { .slide > .rulebox { animation: slap 0.3s var(--ease-out) both; } }
+  .wide { align-self: stretch; }
+
+  .timer { background: var(--case); color: var(--sticker); border-radius: 8px; padding: 14px 14px 12px; }
+  .timer-top { color: var(--paper); opacity: 0.8; display: flex; justify-content: space-between; font-size: 14px; }
+  .clock { font-size: clamp(60px, 23cqw, 96px); }
+
+  .bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; height: 110px; align-items: end; flex: none; }
+  .bars.months { grid-template-columns: repeat(var(--cols, 12), 1fr); gap: 4px; margin-top: 10px; height: 170px; }
+  .bar-col { height: 100%; display: grid; grid-template-rows: 1fr auto; gap: 6px; text-align: center; }
+  .bar-col i { align-self: end; display: block; background: var(--case); }
+  .bar-col i.peak { background: var(--signal); }
+  .axis { font-size: 13px; font-weight: 700; }
+
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pair-item { display: grid; gap: 6px; align-content: start; }
+  .pair-item .cap { margin-top: 6px; }
+  .clip { font-size: 15px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+
+  .repeat { position: relative; }
+  .count { position: absolute; right: -6px; bottom: -26px; width: 96px; height: 96px; transform: rotate(9deg); }
+
+  .shelf { list-style: none; padding: 0; display: grid; gap: 8px; }
+  .spine {
+    height: 58px; background: var(--case); color: var(--paper); border-radius: 3px;
+    display: grid; grid-template-columns: 44px auto minmax(0, 1fr) auto; align-items: center; padding-right: 12px;
+    box-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
+  }
+  .spine.one { height: 86px; }
+  .rank { height: 100%; display: grid; place-items: center; background: var(--label); color: var(--case); font-size: 24px; }
+  .one .rank { background: var(--signal); color: var(--paper); font-size: 32px; }
+  .name { background: var(--paper); color: var(--case); margin: 0 10px; padding: 4px 8px; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .one .name { font-size: 28px; }
+  .plays { font-size: 18px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .spine { animation: slide-in 0.5s var(--ease-out) both; animation-delay: var(--d); }
+    .lab, .stk { animation: slap 0.45s var(--ease-out) both; animation-delay: 0.35s; }
+  }
+  @keyframes slide-in { from { transform: translateX(-110%); } }
+  @keyframes slap { from { opacity: 0; scale: 1.25; } }
+
+  .name1 { overflow-wrap: anywhere; }
+  .labels { display: grid; gap: 10px; }
+  .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .kv-n { font-size: 22px; flex: none; }
+  .title { font-size: 22px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .big-title { font-size: 24px; }
+  .verdict { color: var(--sticker); }
+  .rule { align-self: flex-start; background: none; border: 1.5px solid currentColor; border-radius: 6px; padding: 10px 14px; font-size: 15px; font-weight: 700; margin-top: 6px; min-height: 44px; }
+  .actions { display: grid; gap: 10px; margin-top: 12px; }
+  .actions button { min-height: 56px; border-radius: 10px; border: 0; font-size: 17px; font-weight: 800; }
+  .primary { background: var(--sticker); color: var(--case); font-family: var(--f-brand); font-style: italic; font-stretch: 115%; font-size: 20px !important; }
+  .secondary { background: var(--case-2); color: var(--paper); }
+</style>
