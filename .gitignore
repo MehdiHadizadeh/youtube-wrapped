@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
+*.log
+
+# Personal data: never commit real exports or anything derived from them
+*.zip
+*.tgz
+*.tar.gz
+samples/
+takeout*/
+Takeout/
+watch-history.*
+search-history.*
+
+# Local environment and tooling
+.env
+.env.local
+.dev.vars
+.wrangler/
+.vscode/
+.idea/
