@@ -10,7 +10,8 @@
   } = $props();
 
   let canvas: HTMLCanvasElement;
-  let opts = $state<CardOptions>({ names: true, archetype: true, peak: true, pictures: true, stat: "plays" });
+  // Pictures follow the choice made before the story; genre and peak hour are always on.
+  let opts = $state<CardOptions>({ names: true, archetype: true, peak: true, pictures: data.thumbs, stat: "plays" });
   let style = $state<CardStyle>("top5");
   const stats = statsFor(data);
   let swatch = $state<Swatch>("signal");
@@ -87,12 +88,6 @@
     }
   }
 
-  const TOGGLES: { key: "names" | "archetype" | "peak" | "pictures"; label: string }[] = [
-    { key: "names", label: "Names" },
-    { key: "pictures", label: "Pictures" },
-    { key: "archetype", label: "Genre" },
-    { key: "peak", label: "Peak" },
-  ];
   const others = $derived<Scope[]>([...years, "all" as const].filter((y) => y !== scope));
 </script>
 
@@ -115,7 +110,7 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
         <div class="frame" onpointerdown={onDown} onpointerup={onUp} onkeydown={onKey} tabindex="0"
           role="group" aria-roledescription="carousel" aria-label="Card styles, use arrow keys to switch">
-          <canvas bind:this={canvas} class:ready class:wide={spec.w > spec.h} style:aspect-ratio="{spec.w} / {spec.h}" role="img" aria-label="Your {spec.name} card for {data.label}: {data.report.totals.videos} plays, {data.archetype.name}"></canvas>
+          <canvas bind:this={canvas} class:ready style:aspect-ratio="{spec.w} / {spec.h}" role="img" aria-label="Your {spec.name} card for {data.label}: {data.report.totals.videos} plays, {data.archetype.name}"></canvas>
         </div>
         <button class="arrow" onclick={() => step(1)} aria-label="Next card style">
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 3l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -155,17 +150,10 @@
         </fieldset>
       {/if}
 
-      <fieldset>
-        <legend class="osd">Show</legend>
-        <div class="row">
-          {#each TOGGLES as t}
-            <button class="chip" aria-pressed={opts[t.key]} onclick={() => (opts[t.key] = !opts[t.key])}>
-              <svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              {t.label}
-            </button>
-          {/each}
-        </div>
-      </fieldset>
+      <label class="private">
+        <span>Hide creator names<small>For a card that keeps your shelf to yourself</small></span>
+        <input type="checkbox" role="switch" checked={!opts.names} onchange={(e) => (opts.names = !e.currentTarget.checked)} />
+      </label>
 
       <div class="actions">
         {#if canShareFiles}<button class="primary" onclick={share} disabled={!ready}>Share card</button>{/if}
@@ -211,17 +199,17 @@
   .stage-col { display: grid; gap: 8px; }
   .stage-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; gap: 4px; }
   .arrow { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--case-2); color: var(--paper); display: grid; place-items: center; }
+  /* Flex, not grid: a percentage max-height needs the frame's definite height. */
   .frame {
-    height: min(56cqh, 520px); display: grid; place-items: center; min-width: 0;
+    height: min(56cqh, 520px); display: flex; align-items: center; justify-content: center; min-width: 0;
     touch-action: pan-y; cursor: grab; border-radius: 12px;
   }
   .frame:focus-visible { outline: 3px solid var(--sticker); outline-offset: 4px; }
   .frame canvas {
-    display: block; max-width: 100%; max-height: 100%; width: auto; height: 100%;
+    display: block; max-width: 100%; max-height: 100%; width: auto; height: auto;
     border-radius: 10px; background: var(--case-2); box-shadow: 0 18px 40px rgb(0 0 0 / 0.5);
     opacity: 0; transition: opacity 0.25s;
   }
-  .frame canvas.wide { width: 100%; height: auto; }
   .frame canvas.ready { opacity: 1; }
   .style-name { display: grid; justify-items: center; gap: 0; }
   .style-name .brand { font-size: 22px; color: var(--sticker); margin: 0; }
@@ -244,9 +232,17 @@
     border-radius: 17px; border: 1.5px solid rgb(247 247 242 / 0.35); background: none; color: var(--paper);
     font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
-  .chip svg { display: none; }
-  .chip[aria-pressed="true"], .chip.on { background: var(--paper); color: var(--case); border-color: var(--paper); }
-  .chip[aria-pressed="true"] svg { display: block; }
+  .chip.on { background: var(--paper); color: var(--case); border-color: var(--paper); }
+  .private { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--paper); }
+  .private small { display: block; font-size: 12px; font-weight: 500; color: rgb(247 247 242 / 0.7); }
+  .private input {
+    appearance: none; flex: none; width: 44px; height: 26px; border-radius: 13px; margin: 0; cursor: pointer;
+    background: var(--case-2); box-shadow: inset 0 0 0 1.5px rgb(247 247 242 / 0.35); position: relative;
+  }
+  .private input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); transition: translate 0.15s; }
+  .private input:checked { background: var(--sticker); box-shadow: none; }
+  .private input:checked::after { translate: 18px 0; background: var(--case); }
+  .private input:focus-visible { outline: 3px solid var(--sticker); outline-offset: 2px; }
   .chip:has(input:focus-visible) { outline: 3px solid var(--sticker); outline-offset: 2px; }
   .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 2px; }
   .actions button {

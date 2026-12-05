@@ -549,20 +549,10 @@ function drawTop5(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
   const redact = (x: number, yy: number, w: number, hgt: number, color: string) => {
     ctx.fillStyle = color; ctx.fillRect(x, yy, w, hgt);
   };
-  const thumbShown = o.pictures && o.names && !!f.video;
-  let y = 350;
-  // Number one: their most-played video, picture pinned below it, name beside.
+  let y = 370;
+  // Number one: a big picture with the name beside it. The card is about people, so no video.
   if (one) {
-    if (thumbShown) {
-      const fw = R - M, fh = Math.round(fw * 9 / 16);
-      rotated(ctx, M + fw / 2, y + fh / 2, -1.2, () => {
-        ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(-fw / 2 - 2, -fh / 2 + 10, fw + 24, fh + 24);
-        ctx.fillStyle = C.paper; ctx.fillRect(-fw / 2 - 12, -fh / 2 - 12, fw + 24, fh + 24);
-        videoFrame(ctx, pics.thumb, f.video!.title, one.name, -fw / 2, -fh / 2, fw, fh);
-      });
-      y += fh;
-    }
-    const d1 = thumbShown ? 190 : 260, cx = M + d1 / 2 + 10, cy = y + d1 / 2 + 10;
+    const d1 = 320, cx = M + d1 / 2 + 10, cy = y + d1 / 2 + 10;
     if (o.names) logoDisc(ctx, logo(0), one.name, cx, cy, d1, C.paper);
     else sticker(ctx, cx, cy, d1 / 2, C.paper, C.case, [["?", d1 * 0.45]], 0);
     sticker(ctx, cx + d1 / 2 - 6, cy - d1 / 2 + 14, 46, sw.accent2 === sw.field ? C.sticker : sw.accent2, C.case, [["1", 56]], 8);
@@ -571,7 +561,7 @@ function drawTop5(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
     ctx.fillStyle = sw.ink; plain(ctx, `400 28px ${OSD}`, 2); ctx.fillText("NUMBER ONE", tx, ty);
     if (o.names) {
       ctx.fillStyle = sw.accent;
-      const g = genreLines(ctx, one.name, R - tx, 84);
+      const g = genreLines(ctx, one.name, R - tx, 96);
       brand(ctx, g.size);
       for (const l of g.lines) { ty += g.size * 0.98; ctx.fillText(l, tx, ty); }
     } else { redact(tx, ty + 24, R - tx - 60, 70, sw.accent); ty += 94; }
@@ -582,7 +572,7 @@ function drawTop5(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
   // Two to five, as tape spines.
   const rows = f.top.slice(1, 5);
   const space = H - 330 - y;
-  const rh = Math.min(thumbShown ? 150 : 190, Math.floor(space / Math.max(1, rows.length)));
+  const rh = Math.min(210, Math.floor(space / Math.max(1, rows.length)));
   y += Math.max(0, (space - rh * rows.length) / 3);
   rows.forEach((c, k) => {
     const i = k + 1, top = y + k * rh, bh = rh - 22;
@@ -590,7 +580,7 @@ function drawTop5(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
     ctx.fillStyle = C.case; ctx.fillRect(M, top, R - M, bh);
     ctx.fillStyle = sw.field === C.label ? C.sticker : C.label; ctx.fillRect(M, top, 96, bh);
     ctx.fillStyle = C.case; ctx.textAlign = "center"; brand(ctx, 60); ctx.fillText(String(i + 1), M + 48, top + bh / 2 + 22); ctx.textAlign = "left";
-    const dd = Math.min(120, bh - 30);
+    const dd = Math.min(136, bh - 34);
     if (o.names) logoDisc(ctx, logo(i), c.name, M + 96 + 24 + dd / 2, top + bh / 2, dd, C.paper);
     const nx = o.names ? M + 96 + 24 + dd + 30 : M + 96 + 34;
     plain(ctx, `700 32px ${BODY}`); ctx.fillStyle = C.sticker; ctx.textAlign = "right";
