@@ -48,7 +48,12 @@
       </div>
     {/if}
     <button class="insert" class:bad={!!error} onclick={() => input.click()}>
-      <span class="mouth" aria-hidden="true"></span>
+      <!-- The front of a VCR: a flap that swings open on hover or when a file is dragged
+           over, a tape that slides in, and a small display. -->
+      <span class="deck" aria-hidden="true">
+        <span class="mouth"><span class="tape-in"></span><span class="flap"></span></span>
+        <span class="lcd osd">{dragging ? "LOAD" : "--:--"}</span>
+      </span>
       <span class="osd cta">Insert your Takeout</span>
       <span class="types">The .zip Google emails you with your YouTube history (all parts), or the watch-history .html or .json inside it</span>
     </button>
@@ -102,6 +107,7 @@
   .dim { opacity: 0.8; margin-bottom: 10px; }
   h1 { font-size: clamp(42px, 13cqw, 60px); }
   .sub { font-size: 16px; font-weight: 600; margin-top: 10px; max-width: 32ch; }
+  .title { margin-bottom: 14px; }
   .slot { position: relative; z-index: 2; display: grid; gap: 10px; }
   .insert {
     display: grid; gap: 10px; text-align: left;
@@ -111,8 +117,27 @@
     transition: transform 0.2s var(--ease-out);
   }
   .insert:hover, .dragging .insert { transform: translateY(-2px); }
-  .mouth { height: 26px; border-radius: 4px; background: #000; box-shadow: inset 0 5px 8px rgb(255 255 255 / 0.07); display: block; }
-  .dragging .mouth { box-shadow: inset 0 0 0 2px var(--sticker); }
+  .deck { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+  .mouth {
+    position: relative; display: block; height: 34px; border-radius: 4px; overflow: hidden;
+    background: #000; box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.9), 0 1px 0 rgb(255 255 255 / 0.08);
+    perspective: 240px;
+  }
+  .flap {
+    position: absolute; inset: 3px 4px; border-radius: 2px; transform-origin: top;
+    background: linear-gradient(#2a2a33, #17171d); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    transition: transform 0.35s var(--ease-out);
+  }
+  .tape-in {
+    position: absolute; left: 14%; right: 14%; top: 4px; height: 26px; border-radius: 2px;
+    background: linear-gradient(var(--paper) 0 55%, var(--label) 55% 64%, #0c0c10 64%);
+    transform: translateY(-110%); transition: transform 0.45s var(--ease-out) 0.1s;
+  }
+  .insert:hover .flap, .insert:focus-visible .flap, .dragging .flap { transform: rotateX(78deg); }
+  .dragging .tape-in { transform: translateY(0); }
+  .lcd { background: #050507; color: var(--sticker); font-size: 13px; padding: 7px 8px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08); min-width: 58px; text-align: center; }
+  .dragging .lcd { color: var(--label); }
+  @media (prefers-reduced-motion: reduce) { .flap, .tape-in { transition: none; } }
   .cta { font-size: 20px; color: var(--sticker); }
   .types { font-size: 14px; font-weight: 600; color: rgb(247 247 242 / 0.85); }
   .insert.bad { box-shadow: 0 0 0 3px var(--label); }
@@ -137,7 +162,7 @@
   .err-do button + button { background: none; color: var(--case); box-shadow: inset 0 0 0 1.5px var(--case); }
   .foot { font-size: 13px; align-items: center; }
   /* Short phones: the subtitle goes first, so the slot and the two paths stay in view. */
-  @container (max-height: 640px) { .sub { display: none; } .types { font-size: 13px; } .mouth { height: 18px; } }
+  @container (max-height: 640px) { .sub { display: none; } .types { font-size: 13px; } .mouth { height: 28px; } }
   @container (min-width: 820px) {
     .home {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
