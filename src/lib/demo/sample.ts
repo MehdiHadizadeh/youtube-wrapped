@@ -55,7 +55,8 @@ export function buildDemoTape(): { watch: Entry[]; search: Entry[] } {
   const shuffled = (xs: Video[]) => xs.map((v) => [rand(), v] as const).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
   const refill = (y: number) => {
     rewatchedFavourite = 0;
-    queues = new Map(channels.filter((c) => c !== comfort && (y >= 2026 || !late.has(c))).map((c) => [c, shuffled(c.videos)]));
+    // A channel's yearly share of uploads follows its weight, so the shelf has a clear order.
+    queues = new Map(channels.filter((c) => c !== comfort && (y >= 2026 || !late.has(c))).map((c) => [c, shuffled(c.videos).slice(0, 6 + c.weight * 4)]));
   };
   const nextVideo = (): [Channel, Video] => {
     if (!queues.get(favourite)?.length && rewatchedFavourite++ < 1) queues.set(favourite, shuffled(favourite.videos));

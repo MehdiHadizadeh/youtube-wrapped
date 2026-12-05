@@ -1,21 +1,24 @@
 // Share cards. Each style is a composition of its own, drawn with Canvas 2D on the
-// device; nothing is uploaded. Styles: tape case, rental receipt, VCR screen (all
-// 1080x1920 for Stories) and a wide cassette label (1200x630 for posts and links).
+// device; nothing is uploaded. Styles: top five shelf, tape case, rental receipt, VCR
+// screen (all 1080x1920 for Stories) and a wide cassette label (1200x630 for posts).
 import type { StoryData } from "../story/slides";
-import { num, weekdayShort, weekdayName, hh, monthName } from "../format";
+import { num, pct, weekdayShort, weekdayName, hh, monthName } from "../format";
 import { toneOf, initialsOf, headlineOf } from "../art";
 
 /** Printed on every card so a shared image leads back here. */
 export const SITE = (import.meta.env.VITE_SITE_URL as string | undefined) ?? "mehdihadizadeh.github.io/youtube-wrapped";
 
-/** The number one creator's channel picture and their most-played video's thumbnail. */
-export type Pictures = { logo: HTMLImageElement | null; thumb: HTMLImageElement | null };
+/** The top five creators' channel pictures (null where missing) and the number one's most-played video. */
+export type Pictures = { logos: (HTMLImageElement | null)[]; thumb: HTMLImageElement | null };
 
-export type CardOptions = { names: boolean; archetype: boolean; peak: boolean; pictures: boolean };
-export type CardStyle = "case" | "receipt" | "screen" | "wide";
+/** Which number the card leads with. */
+export type Stat = "plays" | "days" | "streak" | "night" | "shorts";
+export type CardOptions = { names: boolean; archetype: boolean; peak: boolean; pictures: boolean; stat: Stat };
+export type CardStyle = "top5" | "case" | "receipt" | "screen" | "wide";
 export type Swatch = "signal" | "label" | "sticker" | "case" | "paper";
 
 export const STYLES: { id: CardStyle; name: string; w: number; h: number }[] = [
+  { id: "top5", name: "Top five", w: 1080, h: 1920 },
   { id: "case", name: "Tape case", w: 1080, h: 1920 },
   { id: "receipt", name: "Rental receipt", w: 1080, h: 1920 },
   { id: "screen", name: "VCR screen", w: 1080, h: 1920 },
@@ -206,6 +209,34 @@ function facts(d: StoryData) {
   };
 }
 
+/** The numbers a card can lead with, for this report. */
+export function statsFor(d: StoryData): { id: Stat; label: string }[] {
+  const r = d.report;
+  const out: { id: Stat; label: string }[] = [{ id: "plays", label: "Plays" }, { id: "days", label: "Days" }];
+  if (r.streak && r.streak.days > 1) out.push({ id: "streak", label: "Streak" });
+  if (r.night.share >= 0.05) out.push({ id: "night", label: "Night" });
+  if (r.shortsFeed.plays >= 30) out.push({ id: "shorts", label: "Shorts" });
+  return out;
+}
+
+/** The lead number, its unit, and the other basics as short lines. */
+function headline(d: StoryData, stat: Stat) {
+  const f = facts(d);
+  const all: Record<Stat, [string, string] | null> = {
+    plays: [f.plays, "PLAYS"],
+    days: [f.days, "DAYS SHOWED UP"],
+    streak: f.streak ? [String(f.streak), "DAY STREAK"] : null,
+    night: d.report.night.share >= 0.05 ? [pct(d.report.night.share), "AFTER MIDNIGHT"] : null,
+    shorts: f.shorts >= 30 ? [num(f.shorts), "SHORTS"] : null,
+  };
+  const pick: Stat = all[stat] ? stat : "plays";
+  const [big, unit] = all[pick]!;
+  const rest = (["plays", "days", "streak"] as Stat[])
+    .filter((k) => k !== pick && all[k])
+    .map((k) => (k === "plays" ? `${f.plays} PLAYS` : k === "days" ? `${f.days} DAYS` : `${f.streak}-DAY STREAK`));
+  return { pick, big, unit, rest };
+}
+
 // ---------- styles ----------
 
 /** Wraps text into at most maxLines lines of width max; the last line gets an ellipsis. */
@@ -239,10 +270,11 @@ function drawCase(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
   brand(ctx, 58); ctx.fillStyle = C.paper; ctx.fillText("YouTube Wrapped", X, M + 92);
   plain(ctx, `400 40px ${OSD}`); ctx.fillStyle = C.sticker; ctx.textAlign = "right"; ctx.fillText(f.label, W - M - 44, M + 90); ctx.textAlign = "left";
 
+  const h = headline(d, o.stat);
   ctx.fillStyle = sw.ink;
-  fit(ctx, f.plays, maxW, 250, (s) => brand(ctx, s)); ctx.fillText(f.plays, X, 410);
+  fit(ctx, h.big, maxW, 250, (s) => brand(ctx, s)); ctx.fillText(h.big, X, 410);
   plain(ctx, `400 32px ${OSD}`);
-  ctx.fillText(ellipsize(ctx, `PLAYS · ${f.days} DAYS${f.streak ? ` · ${f.streak}-DAY STREAK` : ""}`, maxW), X, 498);
+  ctx.fillText(ellipsize(ctx, [h.unit, ...h.rest].join(" · "), maxW), X, 498);
 
   let y = 536;
   if (o.archetype) {
@@ -264,7 +296,14 @@ function drawCase(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
     ctx.fillStyle = C.paper; ctx.fillRect(0, 0, labelW, labelH);
     plain(ctx, `400 26px ${OSD}`); ctx.fillStyle = C.mute; ctx.fillText("STARRING", 30, 52);
     plain(ctx, `400 58px ${HAND}`); ctx.fillStyle = C.case;
-    if (o.names) f.top.forEach((c, i) => ctx.fillText(ellipsize(ctx, `${i + 1}  ${c.name}`, labelW - 60), 30, 128 + i * lineH));
+    if (o.names) f.top.forEach((c, i) => {
+      const yy = 128 + i * lineH;
+      if (o.pictures) {
+        logoDisc(ctx, pics.logos[i] ?? null, c.name, 56, yy - 18, 46, C.case);
+        plain(ctx, `400 58px ${HAND}`); ctx.fillStyle = C.case;
+        ctx.fillText(ellipsize(ctx, c.name, labelW - 130), 100, yy);
+      } else ctx.fillText(ellipsize(ctx, `${i + 1}  ${c.name}`, labelW - 60), 30, yy);
+    });
     else ctx.fillText(`${f.top.length} creators, kept private`, 30, 128);
   });
 
@@ -276,7 +315,7 @@ function drawCase(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
       ctx.fillStyle = C.paper; ctx.fillRect(-fw / 2 - 12, -fh / 2 - 12, fw + 24, fh + 24);
       videoFrame(ctx, pics.thumb, f.video!.title, f.no1, -fw / 2, -fh / 2, fw, fh);
     });
-    logoDisc(ctx, pics.logo, f.no1, fx + fw - 4, fy - 6, 128, C.paper);
+    logoDisc(ctx, pics.logos[0] ?? null, f.no1, fx + fw - 4, fy - 6, 128, C.paper);
     plain(ctx, `400 24px ${OSD}`); ctx.fillStyle = sw.ink; ctx.fillText("MOST PLAYED", fx, fy - 30);
   }
   if (o.peak && f.peak) {
@@ -326,12 +365,15 @@ function drawReceipt(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOption
     };
 
     rule();
-    line("Plays", f.plays);
-    line("Days you showed up", f.days);
-    if (f.streak) line("Longest streak", `${f.streak} days`);
+    const h = headline(d, o.stat);
+    const lead = { plays: "Plays", days: "Days you showed up", streak: "Longest streak", night: "After midnight", shorts: "Shorts (est.)" }[h.pick];
+    line(lead, h.pick === "streak" ? `${h.big} days` : h.big, true);
+    if (h.pick !== "plays") line("Plays", f.plays);
+    if (h.pick !== "days") line("Days you showed up", f.days);
+    if (f.streak && h.pick !== "streak") line("Longest streak", `${f.streak} days`);
     if (o.peak && f.peak) line("Peak hour", f.peak);
     if (f.month) line("Best month", f.month);
-    if (f.shorts) line("Shorts (est.)", num(f.shorts));
+    if (f.shorts && h.pick !== "shorts") line("Shorts (est.)", num(f.shorts));
     if (f.ads) line("Ads sat through", num(f.ads));
     rule();
 
@@ -370,7 +412,7 @@ function drawReceipt(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOption
       videoFrame(ctx, pics.thumb, f.video!.title, f.no1, -fw / 2, -fh / 2, fw, fh, true);
       ctx.fillStyle = "#9a9aa3"; ctx.fillRect(-40, -fh / 2 - 20, 80, 8);
     });
-    logoDisc(ctx, pics.logo, f.no1, cx - fw / 2 + 4, cy - fh / 2 - 6, 100, "#fbfbf6");
+    logoDisc(ctx, pics.logos[0] ?? null, f.no1, cx - fw / 2 + 4, cy - fh / 2 - 6, 100, "#fbfbf6");
   }
 }
 
@@ -401,16 +443,17 @@ function drawScreen(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions
     const shade = ctx.createLinearGradient(0, y + fh * 0.45, 0, y + fh);
     shade.addColorStop(0, "rgba(0,0,0,0)"); shade.addColorStop(1, "rgba(0,0,0,0.75)");
     ctx.fillStyle = shade; ctx.fillRect(L, y, fw, fh); ctx.restore();
-    logoDisc(ctx, pics.logo, f.no1, L + 80, y + fh - 76, 104, C.paper);
+    logoDisc(ctx, pics.logos[0] ?? null, f.no1, L + 80, y + fh - 76, 104, C.paper);
     plain(ctx, `400 28px ${OSD}`, 2); ctx.fillStyle = C.sticker; ctx.fillText("NO. 1", L + 156, y + fh - 92);
     ctx.fillStyle = C.paper; fit(ctx, f.no1, fw - 200, 52, (s) => plain(ctx, `800 ${s}px ${BODY}`)); ctx.fillText(ellipsize(ctx, f.no1, fw - 200), L + 156, y + fh - 40);
     y += fh;
   }
 
+  const h = headline(d, o.stat);
   y += 96;
   plain(ctx, `400 34px ${OSD}`, 2); ctx.fillStyle = sw.ink; ctx.fillText("TAPE COUNTER", L, y);
-  fit(ctx, f.plays, R - L, 230, (s) => brand(ctx, s)); y += 210; ctx.fillText(f.plays, L, y);
-  plain(ctx, `400 34px ${OSD}`, 2); y += 76; ctx.fillText("PLAYS", L, y);
+  fit(ctx, h.big, R - L, 230, (s) => brand(ctx, s)); y += 210; ctx.fillText(h.big, L, y);
+  plain(ctx, `400 34px ${OSD}`, 2); y += 76; ctx.fillText(h.unit, L, y);
 
   // An OSD menu of the year.
   y += 90;
@@ -423,8 +466,9 @@ function drawScreen(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions
     for (let x = L + ctx.measureText(k).width + 30; x < R - ctx.measureText(v).width - 30; x += 22) ctx.fillRect(x, y - 12, 8, 8);
     ctx.globalAlpha = 1; y += 76;
   };
-  row("DAYS", f.days);
-  if (f.streak) row("STREAK", `${f.streak}D`, true);
+  if (h.pick !== "plays") row("PLAYS", f.plays);
+  if (h.pick !== "days") row("DAYS", f.days);
+  if (f.streak && h.pick !== "streak") row("STREAK", `${f.streak}D`, true);
   if (o.peak && f.peak) row("TIMER", f.peak.toUpperCase());
   if (f.ads) row("ADS", num(f.ads));
   if (o.names && !(o.pictures && f.video) && f.top[0]) row("NO. 1", ellipsize(ctx, f.top[0].name.toUpperCase(), 500), true);
@@ -455,8 +499,9 @@ function drawWide(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
   ctx.fillStyle = sw.field === C.paper ? C.signal : sw.field; ctx.fillRect(Lb.x, Lb.y + Lb.h - 18, Lb.w, 18);
   const lx = Lb.x + 34;
   plain(ctx, `400 24px ${OSD}`, 2); ctx.fillStyle = C.mute; ctx.fillText(`YOUTUBE WRAPPED · ${f.label}`, lx, Lb.y + 50);
-  ctx.fillStyle = C.case; fit(ctx, f.plays, 410, 120, (s) => brand(ctx, s)); ctx.fillText(f.plays, lx, Lb.y + 170);
-  plain(ctx, `700 30px ${BODY}`); ctx.fillText(`plays · ${f.days} days${f.streak ? ` · ${f.streak}-day streak` : ""}`, lx, Lb.y + 220);
+  const h = headline(d, o.stat);
+  ctx.fillStyle = C.case; fit(ctx, h.big, 410, 120, (s) => brand(ctx, s)); ctx.fillText(h.big, lx, Lb.y + 170);
+  plain(ctx, `700 30px ${BODY}`); ctx.fillText(ellipsize(ctx, [h.unit, ...h.rest].join(" · ").toLowerCase(), 560), lx, Lb.y + 220);
   if (o.archetype) { ctx.fillStyle = sw.field === C.paper || sw.field === C.sticker ? C.signal : sw.field; fit(ctx, d.archetype.name, 520, 44, (s) => brand(ctx, s)); ctx.fillText(d.archetype.name, lx, Lb.y + 268); }
 
   const rx = Lb.x + Lb.w - 420;
@@ -465,7 +510,7 @@ function drawWide(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
     plain(ctx, `400 38px ${HAND}`); ctx.fillStyle = C.case;
     f.top.slice(0, 4).forEach((c, i) => ctx.fillText(ellipsize(ctx, `${i + 1} ${c.name}`, 390), rx, Lb.y + 100 + i * 48));
   }
-  if (o.pictures && f.top[0]) logoDisc(ctx, pics.logo, f.no1, rx - 78, Lb.y + 112, 96, C.case);
+  if (o.pictures && f.top[0]) logoDisc(ctx, pics.logos[0] ?? null, f.no1, rx - 78, Lb.y + 112, 96, C.case);
 
   // Window with two reels; the most-played video sits to its left.
   const wy = Lb.y + Lb.h + 40, ww = 380, wx = B.x + 330;
@@ -486,7 +531,87 @@ function drawWide(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
   ctx.textAlign = "left";
 }
 
-const RENDERERS: Record<CardStyle, typeof drawCase> = { case: drawCase, receipt: drawReceipt, screen: drawScreen, wide: drawWide };
+function drawTop5(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, pics: Pictures, sw: (typeof SWATCHES)[Swatch]) {
+  const f = facts(d);
+  const h = headline(d, o.stat);
+  const M = 90, R = W - M;
+  ctx.fillStyle = sw.field; ctx.fillRect(0, 0, W, H);
+  if (sw.field !== C.paper) scanlines(ctx, 0, 0, W, H, sw.ink === C.paper ? 0.045 : 0.03);
+
+  ctx.fillStyle = sw.ink;
+  plain(ctx, `400 34px ${OSD}`, 2); ctx.fillText("YOUTUBE WRAPPED", M, 130);
+  ctx.textAlign = "right"; ctx.fillText(f.label, R, 130); ctx.textAlign = "left";
+  fit(ctx, "My top five", R - M, 150, (s) => brand(ctx, s)); ctx.fillText("My top five", M, 290);
+
+  const one = f.top[0];
+  const logo = (i: number) => (o.pictures ? pics.logos[i] ?? null : null);
+  // With names hidden, each name becomes a redaction bar and the pictures go too.
+  const redact = (x: number, yy: number, w: number, hgt: number, color: string) => {
+    ctx.fillStyle = color; ctx.fillRect(x, yy, w, hgt);
+  };
+  const thumbShown = o.pictures && o.names && !!f.video;
+  let y = 350;
+  // Number one: their most-played video, picture pinned below it, name beside.
+  if (one) {
+    if (thumbShown) {
+      const fw = R - M, fh = Math.round(fw * 9 / 16);
+      rotated(ctx, M + fw / 2, y + fh / 2, -1.2, () => {
+        ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(-fw / 2 - 2, -fh / 2 + 10, fw + 24, fh + 24);
+        ctx.fillStyle = C.paper; ctx.fillRect(-fw / 2 - 12, -fh / 2 - 12, fw + 24, fh + 24);
+        videoFrame(ctx, pics.thumb, f.video!.title, one.name, -fw / 2, -fh / 2, fw, fh);
+      });
+      y += fh;
+    }
+    const d1 = thumbShown ? 190 : 260, cx = M + d1 / 2 + 10, cy = y + d1 / 2 + 10;
+    if (o.names) logoDisc(ctx, logo(0), one.name, cx, cy, d1, C.paper);
+    else sticker(ctx, cx, cy, d1 / 2, C.paper, C.case, [["?", d1 * 0.45]], 0);
+    sticker(ctx, cx + d1 / 2 - 6, cy - d1 / 2 + 14, 46, sw.accent2 === sw.field ? C.sticker : sw.accent2, C.case, [["1", 56]], 8);
+    const tx = M + d1 + 60;
+    let ty = cy - 50;
+    ctx.fillStyle = sw.ink; plain(ctx, `400 28px ${OSD}`, 2); ctx.fillText("NUMBER ONE", tx, ty);
+    if (o.names) {
+      ctx.fillStyle = sw.accent;
+      const g = genreLines(ctx, one.name, R - tx, 84);
+      brand(ctx, g.size);
+      for (const l of g.lines) { ty += g.size * 0.98; ctx.fillText(l, tx, ty); }
+    } else { redact(tx, ty + 24, R - tx - 60, 70, sw.accent); ty += 94; }
+    ctx.fillStyle = sw.ink; plain(ctx, `700 34px ${BODY}`); ctx.fillText(`${num(one.count)} plays`, tx, ty + 50);
+    y = Math.max(cy + d1 / 2, ty + 60) + 50;
+  }
+
+  // Two to five, as tape spines.
+  const rows = f.top.slice(1, 5);
+  const space = H - 330 - y;
+  const rh = Math.min(thumbShown ? 150 : 190, Math.floor(space / Math.max(1, rows.length)));
+  y += Math.max(0, (space - rh * rows.length) / 3);
+  rows.forEach((c, k) => {
+    const i = k + 1, top = y + k * rh, bh = rh - 22;
+    ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(M + 6, top + 8, R - M, bh);
+    ctx.fillStyle = C.case; ctx.fillRect(M, top, R - M, bh);
+    ctx.fillStyle = sw.field === C.label ? C.sticker : C.label; ctx.fillRect(M, top, 96, bh);
+    ctx.fillStyle = C.case; ctx.textAlign = "center"; brand(ctx, 60); ctx.fillText(String(i + 1), M + 48, top + bh / 2 + 22); ctx.textAlign = "left";
+    const dd = Math.min(120, bh - 30);
+    if (o.names) logoDisc(ctx, logo(i), c.name, M + 96 + 24 + dd / 2, top + bh / 2, dd, C.paper);
+    const nx = o.names ? M + 96 + 24 + dd + 30 : M + 96 + 34;
+    plain(ctx, `700 32px ${BODY}`); ctx.fillStyle = C.sticker; ctx.textAlign = "right";
+    const cnt = num(c.count); ctx.fillText(cnt, R - 30, top + bh / 2 + 12); const cw = ctx.measureText(cnt).width; ctx.textAlign = "left";
+    if (o.names) {
+      ctx.fillStyle = C.paper; fit(ctx, c.name, R - 60 - cw - nx, 46, (s) => plain(ctx, `800 ${s}px ${BODY}`));
+      ctx.fillText(ellipsize(ctx, c.name, R - 60 - cw - nx), nx, top + bh / 2 + 15);
+    } else redact(nx, top + bh / 2 - 20, (R - 60 - cw - nx) * (0.75 - k * 0.08), 40, "#3a3a44");
+  });
+
+  // Footer: the lead number and the genre, then the address.
+  const fy = H - 150;
+  ctx.fillStyle = sw.ink; brand(ctx, 64); ctx.fillText(h.big, M, fy);
+  const bw = ctx.measureText(h.big).width;
+  plain(ctx, `400 28px ${OSD}`, 2); ctx.fillText(h.unit, M + bw + 22, fy - 6);
+  if (o.archetype) { ctx.fillStyle = sw.accent; ctx.textAlign = "right"; fit(ctx, d.archetype.name, R - M - bw - 340, 56, (s) => brand(ctx, s)); ctx.fillText(d.archetype.name, R, fy); ctx.textAlign = "left"; }
+  plain(ctx, `700 28px ${BODY}`); ctx.fillStyle = sw.ink; ctx.fillText(SITE, M, H - 80);
+  plain(ctx, `400 24px ${OSD}`); ctx.textAlign = "right"; ctx.fillText("BE KIND, REWIND", R, H - 82); ctx.textAlign = "left";
+}
+
+const RENDERERS: Record<CardStyle, typeof drawCase> = { top5: drawTop5, case: drawCase, receipt: drawReceipt, screen: drawScreen, wide: drawWide };
 
 export function drawCard(canvas: HTMLCanvasElement, d: StoryData, o: CardOptions, pics: Pictures, style: CardStyle = "case", swatch: Swatch = "signal") {
   const spec = STYLES.find((s) => s.id === style)!;
@@ -499,6 +624,7 @@ export function drawCard(canvas: HTMLCanvasElement, d: StoryData, o: CardOptions
   if (d.demo) {
     // Each style has one empty spot for the stamp, away from the numbers and names.
     const spot: Record<CardStyle, [number, number]> = {
+      top5: [spec.w - 250, 1650],
       case: [spec.w - 300, spec.h - 500],
       receipt: [spec.w / 2 - 120, spec.h - 52],
       screen: [spec.w - 260, 250],
