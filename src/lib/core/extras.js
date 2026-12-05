@@ -172,5 +172,7 @@ export function archetypeOf(report) {
     rule: pair ? `${first.a.rule} Close second: ${second.a.rule}` : first.a.rule,
     line: first.a.line(report, s),
     facts,
+    // The strongest habits on a 0 to 100 scale, so the story can show how the genre was picked.
+    scores: ranked.slice(0, 4).filter((x) => x.v > 0).map((x) => ({ id: x.a.id, name: x.a.name, value: Math.round(x.v * 100) })),
   };
 }

@@ -54,7 +54,7 @@
         </div>
       {/if}
     </div>
-    {#if r.streak && r.streak.days >= 2}<p class="note foot">Streak: {fmt.dayKey(r.streak.start, all)} to {fmt.dayKey(r.streak.end, all)}</p>{/if}
+    {#if r.streak && r.streak.days >= 2}<p class="cap when">Streak: {fmt.dayKey(r.streak.start, all)} to {fmt.dayKey(r.streak.end, all)}</p>{/if}
 
   {:else if slide.kind === "grid"}
     <p class="hand lead">Your year, day by day</p>
@@ -177,20 +177,21 @@
     {/if}
 
   {:else if slide.kind === "shelf"}
-    <h2 class="brand big">Your top<br />five</h2>
-    <ol class="shelf">
-      <li class="spine one sealed" style="--d:360ms">
-        <span class="rank brand">1</span>
-        <span class="face"><span class="mystery" aria-hidden="true">?</span></span>
-        <span class="name">Revealed next</span>
-        <span class="plays brand"></span>
+    <h2 class="brand big">Your top five</h2>
+    <!-- Same ranked list as the top creators card; number one stays sealed until the next slide. -->
+    <ol class="rank-list">
+      <li class="rk sealed" style="--d:520ms">
+        <span class="rk-n brand">1</span>
+        <span class="mystery" aria-hidden="true">?</span>
+        <span class="rk-name">Revealed next</span>
+        <span class="rk-c"></span>
       </li>
       {#each r.topChannels.slice(1, 5) as c, k}
-        <li class="spine" style="--d:{(3 - k) * 90}ms">
-          <span class="rank brand">{k + 2}</span>
-          <span class="face"><Avatar url={c.url ?? c.key} name={c.name} size={36} on={data.thumbs} /></span>
-          <span class="name" dir="auto">{c.name}</span>
-          <span class="plays brand">{num(c.count)}</span>
+        <li class="rk" style="--d:{(3 - k) * 110}ms">
+          <span class="rk-n brand">{k + 2}</span>
+          <Avatar url={c.url ?? c.key} name={c.name} size={46} on={data.thumbs} />
+          <span class="rk-name" dir="auto">{c.name}</span>
+          <span class="rk-c">{num(c.count)}</span>
         </li>
       {/each}
     </ol>
@@ -207,6 +208,12 @@
       <div class="stk sticker tilt-r" style="background:var(--label);color:var(--case)"><b class="s-lg">{pct(top.count / Math.max(1, r.totals.long))}</b><span class="s-sm">of your<br />videos</span></div>
     </div>
     <p class="body-lg">{newThisYear ? `New this year: you first watched them on ${fmt.date(top.first)}.` : `Watching since ${fmt.date(top.first)}.`}</p>
+    {#if top.video}
+      <div class="their">
+        <Thumb id={top.video.id} alt="" on={data.thumbs} tilt={-1.5} title={top.video.title} channel={top.name} />
+        <p class="cap">Your most played from them</p>
+      </div>
+    {/if}
 
   {:else if slide.kind === "rewatch" && r.rewatched[0]}
     {@const v = r.rewatched[0]}
@@ -253,11 +260,22 @@
     <p class="osd kick">Genre</p>
     <h2 class="brand big verdict">{data.archetype.name}</h2>
     <p class="body-lg quote" dir="auto">{data.archetype.line}</p>
-    <div class="labels">
-      {#each data.archetype.facts.filter((f) => f !== data.archetype.line) as f, i}
-        <div class="lab {i % 2 ? 'tilt-r indent' : 'tilt-l'}"><p class="hand title">{f}</p></div>
-      {/each}
-    </div>
+    {#if data.archetype.scores?.length}
+      <div class="meter" role="list" aria-label="Your strongest habits, out of 100">
+        <p class="osd meter-k">Your habits, out of 100</p>
+        {#each data.archetype.scores as sc, k}
+          <div class="m-row" class:lead={k === 0} role="listitem" style:--v="{sc.value}%" style:--d="{200 + k * 120}ms">
+            <span class="m-name">{sc.name}</span><span class="m-bar"><i></i></span><b class="m-val">{sc.value}</b>
+          </div>
+        {/each}
+      </div>
+    {:else}
+      <div class="labels">
+        {#each data.archetype.facts.filter((f) => f !== data.archetype.line) as f, i}
+          <div class="lab {i % 2 ? 'tilt-r indent' : 'tilt-l'}"><p class="hand title">{f}</p></div>
+        {/each}
+      </div>
+    {/if}
     <button class="rule" aria-expanded={showRule} onclick={() => (showRule = !showRule)}>{showRule ? "Hide the rule" : "How we decided"}</button>
     {#if showRule}<p class="rulebox" role="note">{data.archetype.rule}</p>{/if}
 
@@ -332,25 +350,33 @@
   .repeat { position: relative; }
   .count { position: absolute; right: -6px; bottom: -26px; width: 96px; height: 96px; transform: rotate(9deg); }
 
-  .shelf { list-style: none; padding: 0; display: grid; gap: 8px; }
-  .spine {
-    height: 58px; background: var(--case); color: var(--paper); border-radius: 3px;
-    display: grid; grid-template-columns: 44px auto minmax(0, 1fr) auto; align-items: center; padding-right: 12px;
-    box-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
-  }
-  .spine.one { height: 86px; }
-  .rank { height: 100%; display: grid; place-items: center; background: var(--label); color: var(--case); font-size: 24px; }
-  .one .rank { background: var(--signal); color: var(--paper); font-size: 32px; }
-  .name { background: var(--paper); color: var(--case); margin: 0 10px; padding: 6px 10px; font-weight: 800; font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .one .name { font-size: 22px; }
-  .sealed .name { background: repeating-linear-gradient(-45deg, var(--paper) 0 10px, #e6e6dc 10px 20px); font-style: italic; }
-  .mystery { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--sticker); color: var(--case); font-family: var(--f-sticker); font-size: 26px; box-shadow: 0 0 0 3px var(--paper); }
-  .plays { font-size: 18px; }
+  .rank-list { list-style: none; padding: 0; margin: 0; display: grid; }
+  .rk { display: grid; grid-template-columns: 42px auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1.5px solid rgb(12 12 16 / 0.18); }
+  .rk:last-child { border-bottom: 1.5px solid rgb(12 12 16 / 0.18); }
+  .rk-n { font-size: 40px; line-height: 1; }
+  .rk-name { font-weight: 800; font-size: 19px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rk-c { font-family: var(--f-osd); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .sealed .rk-name { font-style: italic; opacity: 0.75; }
+  .sealed .rk-n { color: var(--signal); }
+  .mystery { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--case); color: var(--sticker); font-family: var(--f-sticker); font-size: 24px; }
+  .their { display: grid; gap: 8px; width: 62%; margin-top: 4px; }
+  @container (max-height: 700px) { .their { display: none; } }
+  .when { align-self: flex-end; margin-top: -6px; }
+  .meter { display: grid; gap: 10px; margin-top: 6px; }
+  .meter-k { font-size: 12px; color: var(--paper-mute); }
+  .m-row { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 2.4em; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
+  .m-bar { height: 12px; background: rgb(247 247 242 / 0.14); border-radius: 2px; overflow: hidden; }
+  .m-bar i { display: block; height: 100%; width: var(--v); background: var(--paper); }
+  .m-row.lead .m-bar i { background: var(--sticker); }
+  .m-row.lead { color: var(--sticker); }
+  .m-val { font-family: var(--f-brand); font-style: italic; font-size: 18px; text-align: right; }
   @media (prefers-reduced-motion: no-preference) {
-    .spine { animation: slide-in 0.5s var(--ease-out) both; animation-delay: var(--d); }
+    .rk { animation: slide-in 0.5s var(--ease-out) both; animation-delay: var(--d); }
+    .m-bar i { animation: grow 0.7s var(--ease-out) both; animation-delay: var(--d); transform-origin: left; }
     .lab, .stk { animation: slap 0.45s var(--ease-out) both; animation-delay: 0.35s; }
   }
   @keyframes slide-in { from { transform: translateX(-110%); } }
+  @keyframes grow { from { transform: scaleX(0); } }
   @keyframes slap { from { opacity: 0; scale: 1.25; } }
 
   .name1 { overflow-wrap: anywhere; font-size: min(clamp(40px, 13cqw, 58px), calc(150cqw / var(--w, 6))); }

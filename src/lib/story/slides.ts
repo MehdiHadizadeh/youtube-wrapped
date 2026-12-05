@@ -13,7 +13,7 @@ export type StoryData = {
   /** "2026" or "all time", for labels. */
   label: string;
   report: Report;
-  archetype: { id: string; name: string; rule: string; line: string; facts: string[] };
+  archetype: { id: string; name: string; rule: string; line: string; facts: string[]; scores?: { id: string; name: string; value: number }[] };
   search: SearchYear | null;
   /** Plays per year, for the all-time story. */
   years: { year: number; plays: number }[];
