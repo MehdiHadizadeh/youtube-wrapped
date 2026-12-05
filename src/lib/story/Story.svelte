@@ -38,9 +38,9 @@
   let last = 0;
   let raf = 0;
   let current = $derived(slides[i]);
-  // Three strengths of tape noise, each kept for its moment: a light sweep inside an act,
-  // a tracking wobble when a new act starts, and a hard glitch only for the number one reveal.
-  let fx = $state<"sweep" | "soft" | "strong">("sweep");
+  // Two strengths of tape noise: a light sweep inside an act, and a tracking wobble when
+  // a new act starts or the number one is revealed.
+  let fx = $state<"sweep" | "soft">("sweep");
   const auto = true;
 
   function go(n: number) {
@@ -48,7 +48,7 @@
     if (n >= slides.length) return onShare(i);
     const next = Math.max(0, Math.min(slides.length - 1, n));
     if (next === i) return;
-    fx = next > i && slides[next].kind === "topone" ? "strong" : slides[next].act !== slides[i].act ? "soft" : "sweep";
+    fx = (next > i && slides[next].kind === "topone") || slides[next].act !== slides[i].act ? "soft" : "sweep";
     i = next;
     elapsed = 0;
   }
@@ -169,7 +169,8 @@
     .ctl:hover:not(:disabled) { background: #2a2a33; }
     .ctl:disabled { opacity: 0.35; }
     .prev { position: absolute; top: 50%; translate: 0 -50%; right: calc(100% + 32px); }
-    .side { position: absolute; top: 50%; translate: 0 -50%; left: calc(100% + 32px); display: grid; gap: 12px; justify-items: start; }
+    /* Top-aligned on the same line as the previous button, so the two arrows face each other. */
+    .side { position: absolute; top: 50%; translate: 0 -28px; left: calc(100% + 32px); display: grid; gap: 12px; justify-items: start; }
     .keys { white-space: nowrap; font-size: 11px; line-height: 2.1; color: rgb(247 247 242 / 0.7); margin-top: 8px; }
     kbd { font: inherit; border: 1px solid rgb(247 247 242 / 0.4); border-radius: 3px; padding: 1px 5px; }
   }
@@ -208,22 +209,12 @@
   @media (prefers-reduced-motion: no-preference) {
     .frame.fx-soft { animation: soft 0.42s steps(8) both; }
     .sweep.fx-soft { animation-duration: 0.42s; background-size: 100% 200%; }
-    .frame.fx-strong { animation: strong 0.6s steps(12) both; }
-    .sweep.fx-strong { animation-duration: 0.6s; background-size: 100% 160%; }
   }
   @keyframes soft {
     0% { transform: translateX(-6px); filter: drop-shadow(4px 0 rgb(255 0 60 / 0.6)) drop-shadow(-4px 0 rgb(0 220 255 / 0.6)); }
     35% { transform: translateX(5px) skewX(-1.5deg); filter: drop-shadow(3px 0 rgb(255 0 60 / 0.5)) drop-shadow(-3px 0 rgb(0 220 255 / 0.5)); }
     70% { transform: translateX(-2px); filter: drop-shadow(1px 0 rgb(255 0 60 / 0.3)) drop-shadow(-1px 0 rgb(0 220 255 / 0.3)); }
     100% { transform: none; filter: none; }
-  }
-  @keyframes strong {
-    0% { transform: translate(-14px, -12px); clip-path: inset(10% 0 55% 0); filter: drop-shadow(8px 0 rgb(255 0 60 / 0.7)) drop-shadow(-8px 0 rgb(0 220 255 / 0.7)); }
-    20% { transform: translate(12px, 8px) skewX(4deg); clip-path: inset(40% 0 20% 0); }
-    40% { transform: translate(-8px, -4px); clip-path: inset(0 0 70% 0); filter: drop-shadow(5px 0 rgb(255 0 60 / 0.6)) drop-shadow(-5px 0 rgb(0 220 255 / 0.6)); }
-    60% { transform: translate(6px, 2px) skewX(-2deg); clip-path: inset(0); }
-    80% { transform: translateX(-2px); filter: drop-shadow(2px 0 rgb(255 0 60 / 0.4)) drop-shadow(-2px 0 rgb(0 220 255 / 0.4)); }
-    100% { transform: none; clip-path: none; filter: none; }
   }
   @keyframes sweep { from { background-position: 0 100%; } to { background-position: 0 0%; opacity: 0; } }
   @keyframes settle { from { transform: translateY(-1.5%); filter: blur(2px); } }
