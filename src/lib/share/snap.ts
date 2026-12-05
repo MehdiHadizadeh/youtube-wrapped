@@ -1,46 +1,57 @@
 // Saves what is on screen as a PNG, on the device. The node is cloned with its computed
 // styles inlined, pictures and fonts are embedded as data URLs, and the result is drawn
-// through an SVG foreignObject onto a canvas. Only same-origin and CORS-enabled images
-// (the relay, i.ytimg.com) can be embedded; anything else is left out.
+// through an SVG foreignObject onto a canvas. The page may not fetch anything
+// (connect-src 'none'), so pictures are copied from the ones already on screen and the
+// font files come from chunks bundled with the app, loaded only when someone saves.
 
-const toDataUrl = (blob: Blob) =>
-  new Promise<string>((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result as string);
-    r.onerror = reject;
-    r.readAsDataURL(blob);
-  });
-
-async function fetchData(url: string) {
-  try {
-    const res = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer" });
-    return res.ok ? await toDataUrl(await res.blob()) : null;
-  } catch {
-    return null;
-  }
-}
+// Font files as data URLs, keyed by file name. Vite turns each into its own small chunk.
+const FONT_FILES = import.meta.glob(
+  [
+    "/node_modules/@fontsource-variable/archivo/files/*-wdth-*.woff2",
+    "/node_modules/@fontsource-variable/vazirmatn/files/*.woff2",
+    "/node_modules/@fontsource/silkscreen/files/*-latin-*.woff2",
+    "/node_modules/@fontsource/gochi-hand/files/*-latin-*.woff2",
+    "/node_modules/@fontsource/bowlby-one/files/*-latin-*.woff2",
+  ],
+  { query: "?inline", import: "default" },
+) as Record<string, () => Promise<string>>;
+const byName = new Map(Object.entries(FONT_FILES).map(([path, load]) => [path.split("/").pop()!.replace(/\.woff2$/, ""), load]));
 
 let fontCss: Promise<string> | null = null;
-/** The page's own @font-face rules with their files embedded, read once. */
+/** The page's own @font-face rules, each pointing at its embedded file. */
 function fonts() {
   fontCss ??= (async () => {
-    const rules: string[] = [];
+    const out: string[] = [];
     for (const sheet of [...document.styleSheets]) {
       let list: CSSRuleList;
       try { list = sheet.cssRules; } catch { continue; }
-      for (const rule of [...list]) if (rule instanceof CSSFontFaceRule) rules.push(rule.cssText);
-    }
-    const out: string[] = [];
-    for (const css of rules) {
-      // Keep only the woff2 source; it is what every current browser uses.
-      const url = css.match(/url\("?([^")]+\.woff2)"?\)/)?.[1];
-      if (!url) continue;
-      const data = await fetchData(new URL(url, location.href).href);
-      if (data) out.push(css.replace(/src:[^;]+;/, `src: url(${data}) format("woff2");`));
+      for (const rule of [...list]) {
+        if (!(rule instanceof CSSFontFaceRule)) continue;
+        const file = rule.cssText.match(/url\("?([^")]+\.woff2)/)?.[1]?.split("/").pop()?.replace(/\.woff2.*$/, "");
+        if (!file || /cyrillic|greek|vietnamese/.test(file)) continue;
+        // Built files carry a hash after the original name; find the original by prefix.
+        const name = [...byName.keys()].find((n) => file === n || file.startsWith(n + "-"));
+        const data = name ? await byName.get(name)!() : null;
+        if (data) out.push(rule.cssText.replace(/src:[^;]+;/, `src: url(${data}) format("woff2");`));
+      }
     }
     return out.join("\n");
   })();
   return fontCss;
+}
+
+/** A loaded picture as a data URL, or null if it can't be read (not loaded, or no CORS). */
+function pictureData(img: HTMLImageElement) {
+  if (!img.complete || !img.naturalWidth) return null;
+  try {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    c.getContext("2d")!.drawImage(img, 0, 0);
+    return c.toDataURL("image/jpeg", 0.9);
+  } catch {
+    return null;
+  }
 }
 
 function inline(src: Element, dst: Element) {
@@ -73,15 +84,16 @@ export async function snap(node: HTMLElement, scale = 3): Promise<Blob> {
   copy.style.height = `${height}px`;
   copy.style.transform = "none";
 
-  await Promise.all(
-    [...copy.querySelectorAll("img")].map(async (img) => {
-      const data = img.src.startsWith("data:") ? img.src : await fetchData(img.src);
-      if (data) img.src = data;
-      else img.remove();
-      img.removeAttribute("srcset");
-      img.removeAttribute("loading");
-    }),
-  );
+  // Controls make no sense in a picture.
+  copy.querySelectorAll("button").forEach((b) => b.remove());
+  const originals = [...node.querySelectorAll("img")];
+  [...copy.querySelectorAll("img")].forEach((img, i) => {
+    const data = pictureData(originals[i]);
+    if (data) img.src = data;
+    else img.remove();
+    img.removeAttribute("srcset");
+    img.removeAttribute("loading");
+  });
 
   const css = await fonts();
   const xml = new XMLSerializer().serializeToString(copy);

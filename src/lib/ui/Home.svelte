@@ -22,7 +22,7 @@
   ondragleave={() => (dragging = false)}
   ondrop={(e) => { e.preventDefault(); dragging = false; pick(e.dataTransfer?.files ?? null); }}
 >
-  <header class="osd bar"><span>Stop</span><span>SP</span></header>
+  <header class="osd bar"><span>Stop</span><span>Unofficial · {year}</span></header>
 
   <div class="hero-tape" aria-hidden="true">
     <div class="tilt"><Cassette label="My year on YouTube" spinning={dragging} /></div>
@@ -31,12 +31,9 @@
   <div class="title">
     <p class="osd dim">No tape</p>
     <h1 id="home-title" class="brand">YouTube<br />Wrapped</h1>
+    <p class="sub">Your year on YouTube, played back from your own export.</p>
   </div>
 
-  <div class="props">
-    <p class="lab hand">Your year on YouTube,<br />rewound.</p>
-    <div class="stk sticker"><b>{year}</b><span>unofficial</span></div>
-  </div>
 
   <div class="slot">
     {#if error}
@@ -87,7 +84,7 @@
   .home {
     position: absolute; inset: 0;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     padding: 20px 20px 22px;
     gap: 14px;
     overflow-y: auto;
@@ -104,11 +101,7 @@
   .title { position: relative; z-index: 2; }
   .dim { opacity: 0.8; margin-bottom: 10px; }
   h1 { font-size: clamp(42px, 13cqw, 60px); }
-  .props { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: relative; z-index: 2; }
-  .props .lab { font-size: 24px; transform: rotate(-2deg); }
-  .sticker { width: 108px; height: 108px; background: var(--label); color: var(--case); transform: rotate(-9deg); }
-  .sticker b { font-size: 30px; }
-  .sticker span { font-size: 12px; margin-top: 4px; }
+  .sub { font-size: 16px; font-weight: 600; margin-top: 10px; max-width: 32ch; }
   .slot { position: relative; z-index: 2; display: grid; gap: 10px; }
   .insert {
     display: grid; gap: 10px; text-align: left;
@@ -143,22 +136,21 @@
   .err-do button { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 0; background: var(--case); color: var(--paper); font-size: 14px; font-weight: 700; }
   .err-do button + button { background: none; color: var(--case); box-shadow: inset 0 0 0 1.5px var(--case); }
   .foot { font-size: 13px; align-items: center; }
-  /* Short phones: the hand-written tagline goes first, so the two paths and the slot stay in view. */
-  @container (max-height: 700px) { .props { display: none; } .types { font-size: 13px; } .mouth { height: 18px; } }
+  /* Short phones: the subtitle goes first, so the slot and the two paths stay in view. */
+  @container (max-height: 640px) { .sub { display: none; } .types { font-size: 13px; } .mouth { height: 18px; } }
   @container (min-width: 820px) {
     .home {
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(0, 1fr) auto auto minmax(0, 1fr) auto;
       column-gap: 64px; padding: 32px 56px 28px;
     }
     .bar { grid-column: 1 / -1; }
-    .hero-tape { grid-column: 2; grid-row: 2 / 7; }
+    .hero-tape { grid-column: 2; grid-row: 2 / 6; }
     .hero-tape .tilt { width: min(92%, 480px); }
     .title { grid-column: 1; grid-row: 3; }
     h1 { font-size: clamp(60px, 7.4cqw, 92px); }
-    .props { grid-column: 1; grid-row: 4; }
-    .slot { grid-column: 1; grid-row: 5; max-width: 520px; }
-    .foot { grid-row: 7; }
+    .slot { grid-column: 1; grid-row: 4; max-width: 520px; }
+    .foot { grid-row: 6; }
   }
   .safe { color: var(--sticker); }
 
