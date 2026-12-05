@@ -315,7 +315,6 @@ function drawCase(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
       ctx.fillStyle = C.paper; ctx.fillRect(-fw / 2 - 12, -fh / 2 - 12, fw + 24, fh + 24);
       videoFrame(ctx, pics.thumb, f.video!.title, f.no1, -fw / 2, -fh / 2, fw, fh);
     });
-    logoDisc(ctx, pics.logos[0] ?? null, f.no1, fx + fw - 4, fy - 6, 128, C.paper);
     plain(ctx, `400 24px ${OSD}`); ctx.fillStyle = sw.ink; ctx.fillText("MOST PLAYED", fx, fy - 30);
   }
   if (o.peak && f.peak) {
@@ -358,8 +357,8 @@ function drawReceipt(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOption
 
     const rule = () => { y += 30; ctx.fillStyle = ink; for (let x = L; x < R; x += 22) ctx.fillRect(x, y, 12, 3); y += 20; };
     const line = (k: string, v: string, big = false) => {
-      y += big ? 66 : 50;
-      plain(ctx, `${big ? 800 : 600} ${big ? 40 : 33}px ${BODY}`); ctx.fillStyle = ink;
+      y += big ? 76 : 62;
+      plain(ctx, `${big ? 800 : 600} ${big ? 46 : 38}px ${BODY}`); ctx.fillStyle = ink;
       ctx.fillText(k, L, y);
       ctx.textAlign = "right"; ctx.fillText(v, R, y); ctx.textAlign = "left";
     };
@@ -372,15 +371,13 @@ function drawReceipt(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOption
     if (h.pick !== "days") line("Days you showed up", f.days);
     if (f.streak && h.pick !== "streak") line("Longest streak", `${f.streak} days`);
     if (o.peak && f.peak) line("Peak hour", f.peak);
-    if (f.month) line("Best month", f.month);
     if (f.shorts && h.pick !== "shorts") line("Shorts (est.)", num(f.shorts));
-    if (f.ads) line("Ads sat through", num(f.ads));
     rule();
 
     y += 46; plain(ctx, `400 26px ${OSD}`, 2); ctx.fillStyle = C.mute; ctx.fillText("RENTED MOST", L, y);
     if (o.names) {
       f.top.forEach((c, i) => {
-        y += 56; plain(ctx, `400 44px ${HAND}`); ctx.fillStyle = ink;
+        y += 66; plain(ctx, `400 50px ${HAND}`); ctx.fillStyle = ink;
         ctx.fillText(ellipsize(ctx, `${i + 1}. ${c.name}`, R - L - 140), L, y);
         plain(ctx, `700 32px ${BODY}`); ctx.textAlign = "right"; ctx.fillText(`×${num(c.count)}`, R, y); ctx.textAlign = "left";
       });
@@ -390,8 +387,6 @@ function drawReceipt(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOption
     if (o.archetype) {
       y += 54; plain(ctx, `400 26px ${OSD}`, 2); ctx.fillStyle = C.mute; ctx.fillText("GENRE", L, y);
       y += 78; ctx.fillStyle = ink; fit(ctx, d.archetype.name.toUpperCase(), R - L, 72, (s) => brand(ctx, s)); ctx.fillText(d.archetype.name.toUpperCase(), L, y);
-      plain(ctx, `600 28px ${BODY}`); ctx.fillStyle = ink;
-      for (const l of wrap(ctx, d.archetype.line, R - L, 2)) { y += 40; ctx.fillText(l, L, y); }
     }
     line("TOTAL DUE", "$0.00", true);
 
@@ -470,15 +465,12 @@ function drawScreen(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions
   if (h.pick !== "days") row("DAYS", f.days);
   if (f.streak && h.pick !== "streak") row("STREAK", `${f.streak}D`, true);
   if (o.peak && f.peak) row("TIMER", f.peak.toUpperCase());
-  if (f.ads) row("ADS", num(f.ads));
   if (o.names && !(o.pictures && f.video) && f.top[0]) row("NO. 1", ellipsize(ctx, f.top[0].name.toUpperCase(), 500), true);
 
   if (o.archetype) {
     y += 40;
     plain(ctx, `400 34px ${OSD}`, 2); ctx.fillStyle = sw.ink; ctx.fillText("GENRE", L, y);
     ctx.fillStyle = sw.accent; fit(ctx, d.archetype.name, R - L, 104, (s) => brand(ctx, s)); y += 110; ctx.fillText(d.archetype.name, L, y);
-    plain(ctx, `700 32px ${BODY}`); ctx.fillStyle = sw.ink;
-    for (const l of wrap(ctx, d.archetype.line, R - L, 2)) { y += 46; if (y < H - S - 120) ctx.fillText(l, L, y); }
   }
   plain(ctx, `700 28px ${BODY}`); ctx.fillStyle = sw.ink;
   ctx.fillText(SITE, L, H - S - 64);
@@ -550,23 +542,27 @@ function drawTop5(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
     ctx.fillStyle = color; ctx.fillRect(x, yy, w, hgt);
   };
   let y = 370;
-  // Number one: a big picture with the name beside it. The card is about people, so no video.
+  // Number one: the same spine as the rest, taller, with its rank in the gold slot.
   if (one) {
-    const d1 = 320, cx = M + d1 / 2 + 10, cy = y + d1 / 2 + 10;
+    const bh = 340, rw = 150, d1 = 220;
+    ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(M + 8, y + 10, R - M, bh);
+    ctx.fillStyle = C.case; ctx.fillRect(M, y, R - M, bh);
+    ctx.fillStyle = sw.field === C.sticker ? C.paper : C.sticker; ctx.fillRect(M, y, rw, bh);
+    ctx.fillStyle = C.case; ctx.textAlign = "center"; brand(ctx, 170); ctx.fillText("1", M + rw / 2 - 6, y + bh / 2 + 60); ctx.textAlign = "left";
+    const cx = M + rw + 30 + d1 / 2, cy = y + bh / 2;
     if (o.names) logoDisc(ctx, logo(0), one.name, cx, cy, d1, C.paper);
     else sticker(ctx, cx, cy, d1 / 2, C.paper, C.case, [["?", d1 * 0.45]], 0);
-    sticker(ctx, cx + d1 / 2 - 6, cy - d1 / 2 + 14, 46, sw.accent2 === sw.field ? C.sticker : sw.accent2, C.case, [["1", 56]], 8);
-    const tx = M + d1 + 60;
-    let ty = cy - 50;
-    ctx.fillStyle = sw.ink; plain(ctx, `400 28px ${OSD}`, 2); ctx.fillText("NUMBER ONE", tx, ty);
+    const tx = cx + d1 / 2 + 36, tw = R - 30 - tx;
+    let ty = y + 92;
+    ctx.fillStyle = C.sticker; plain(ctx, `400 26px ${OSD}`, 2); ctx.fillText("NUMBER ONE", tx, ty);
     if (o.names) {
-      ctx.fillStyle = sw.accent;
-      const g = genreLines(ctx, one.name, R - tx, 96);
+      ctx.fillStyle = C.paper;
+      const g = genreLines(ctx, one.name, tw, 64);
       brand(ctx, g.size);
-      for (const l of g.lines) { ty += g.size * 0.98; ctx.fillText(l, tx, ty); }
-    } else { redact(tx, ty + 24, R - tx - 60, 70, sw.accent); ty += 94; }
-    ctx.fillStyle = sw.ink; plain(ctx, `700 34px ${BODY}`); ctx.fillText(`${num(one.count)} plays`, tx, ty + 50);
-    y = Math.max(cy + d1 / 2, ty + 60) + 50;
+      for (const l of g.lines) { ty += g.size * 1.02; ctx.fillText(l, tx, ty); }
+    } else { redact(tx, ty + 20, tw * 0.8, 56, "#3a3a44"); ty += 76; }
+    ctx.fillStyle = C.sticker; plain(ctx, `700 34px ${BODY}`); ctx.fillText(`${num(one.count)} plays`, tx, ty + 56);
+    y += bh + 36;
   }
 
   // Two to five, as tape spines.
@@ -617,7 +613,7 @@ export function drawCard(canvas: HTMLCanvasElement, d: StoryData, o: CardOptions
       top5: [spec.w - 250, 1650],
       case: [spec.w - 300, spec.h - 500],
       receipt: [spec.w / 2 - 120, spec.h - 52],
-      screen: [spec.w - 260, 250],
+      screen: [spec.w - 260, spec.h - 230],
       wide: [560, 500],
     };
     const sw = SWATCHES[swatch];

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { drawCard, ensureFonts, loadImage, toBlob, statsFor, SITE, STYLES, SWATCHES, type CardOptions, type CardStyle, type Pictures, type Swatch } from "./card";
+  import RepoLink from "../ui/RepoLink.svelte";
   import { thumbUrl, type Scope, type StoryData } from "../story/slides";
 
   let {
@@ -174,6 +175,7 @@
           </button>
         </div>
       </nav>
+      <p class="osd src"><span>Made on your device</span><RepoLink /></p>
     </div>
   </div>
 </section>
@@ -258,6 +260,7 @@
     border-radius: 10px; border: 0; background: var(--case); color: var(--paper); font-size: 14px; font-weight: 700;
   }
   .ghost.eject { color: var(--sticker); }
+  .src { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: rgb(247 247 242 / 0.75); margin: -4px 2px 0; }
   .year:hover, .arrow:hover, .back:hover, .ghost:hover { background: #2a2a33; }
 
   @container (min-width: 820px) {
