@@ -28,6 +28,7 @@
       <p class="osd dim">{demo ? "Demo tape ready" : "Tape ready"}</p>
       <h1 id="ready-title" class="brand">{num(data.analysis.all.totals.videos)}<br />plays</h1>
       <p class="range">{fmt.date(data.analysis.all.start)} to {fmt.date(data.analysis.all.end)}</p>
+      {#if demo}<p class="demo-note">Sample viewer, real public videos.</p>{/if}
     </div>
     <div class="tape"><Cassette label={scope === "all" ? "Whole tape" : `My ${scope}`} /></div>
   </div>
@@ -52,19 +53,18 @@
     </fieldset>
 
     {#if partial}
-      <p class="note lab hand">Your file covers {fmt.day(report.start)} to {fmt.day(report.end)} of {scope}. The story counts only those days.</p>
+      <p class="partial">Your file covers {fmt.day(report.start)} to {fmt.day(report.end)} only.</p>
     {/if}
 
-    {#if demo}<p class="demo-note">A made-up viewer watching real, public videos, so you can see how it works. Drop your own export to get yours.</p>{/if}
     <div class="opts">
       <label class="toggle">
-        <input type="checkbox" bind:checked={thumbs} />
-        <span>Show pictures<small>Video thumbnails load from YouTube's image server; creator pictures come through our small image relay, which only receives channel IDs. Your history never leaves this device.</small></span>
+        <span>Pictures<small>Only video and channel IDs go out, to fetch them</small></span>
+        <input type="checkbox" role="switch" bind:checked={thumbs} />
       </label>
       {#if searchCount}
         <label class="toggle">
-          <input type="checkbox" bind:checked={withSearch} />
-          <span>Include my {num(searchCount)} searches<small>Shown in the story, never on your share card.</small></span>
+          <span>{num(searchCount)} searches<small>In the story only, never on the card</small></span>
+          <input type="checkbox" role="switch" bind:checked={withSearch} />
         </label>
       {/if}
     </div>
@@ -107,11 +107,20 @@
   .chip small { font-size: 13px; font-weight: 600; opacity: 0.9; }
   .chip.on { background: var(--sticker); color: var(--case); }
   .chip:has(input:focus-visible) { outline: 3px solid var(--sticker); outline-offset: 2px; }
-  .note { font-size: 20px; transform: rotate(-1deg); }
-  .opts { display: grid; gap: 12px; }
-  .toggle { display: flex; gap: 12px; align-items: flex-start; font-weight: 700; font-size: 16px; line-height: 1.35; cursor: pointer; }
-  .toggle input { width: 22px; height: 22px; accent-color: var(--sticker); margin-top: 1px; flex: none; }
-  .toggle small { display: block; font-weight: 500; font-size: 14px; opacity: 0.9; margin-top: 2px; }
+  .partial { font-size: 14px; font-weight: 600; opacity: 0.9; margin-top: -4px; }
+  .opts { display: grid; background: var(--signal-deep); border-radius: 10px; }
+  .toggle { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 12px; min-height: 52px; font-weight: 800; font-size: 15px; line-height: 1.3; cursor: pointer; }
+  .toggle + .toggle { border-top: 1px solid rgb(247 247 242 / 0.18); }
+  .toggle small { display: block; font-weight: 500; font-size: 13px; opacity: 0.85; }
+  /* A switch drawn from the checkbox itself, so it stays a native, labelled control. */
+  .toggle input {
+    appearance: none; flex: none; width: 44px; height: 26px; border-radius: 13px; margin: 0; cursor: pointer;
+    background: rgb(0 0 0 / 0.35); position: relative; transition: background 0.15s;
+  }
+  .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); transition: translate 0.15s; }
+  .toggle input:checked { background: var(--sticker); }
+  .toggle input:checked::after { translate: 18px 0; background: var(--case); }
+  .toggle input:focus-visible { outline: 3px solid var(--sticker); outline-offset: 2px; }
   .play {
     position: sticky; bottom: 0; box-shadow: 0 -14px 20px var(--signal);
     display: flex; align-items: center; justify-content: center; gap: 12px;
@@ -120,7 +129,7 @@
     font-family: var(--f-brand); font-style: italic; font-weight: 900; font-stretch: 120%; font-size: 24px; letter-spacing: -0.02em;
   }
   .fine { font-size: 13px; opacity: 0.85; }
-  .demo-note { background: var(--sticker); color: var(--case); padding: 10px 12px; font-size: 15px; font-weight: 700; line-height: 1.35; border-radius: 4px; }
+  .demo-note { display: inline-block; background: var(--sticker); color: var(--case); padding: 3px 8px; margin-top: 8px; font-size: 13px; font-weight: 700; transform: rotate(-1.5deg); }
   @container (min-width: 820px) {
     .ready {
       display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);

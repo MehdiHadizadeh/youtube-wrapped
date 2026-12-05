@@ -14,7 +14,7 @@
 
 <figure class="tv" style:rotate="{tilt}deg">
   {#if on && id && !failed}
-    <img src={thumbUrl(id)} {alt} loading="lazy" decoding="async" referrerpolicy="no-referrer" width="320" height="180" onerror={() => (failed = true)} />
+    <img src={thumbUrl(id)} {alt} crossorigin="anonymous" loading="lazy" decoding="async" referrerpolicy="no-referrer" width="320" height="180" onerror={() => (failed = true)} />
   {:else}
     <div class="card" style:--bg={tone.bg} style:--ink={tone.ink} aria-hidden="true">
       {#if title}<p class="head" dir="auto">{headlineOf(title)}</p>{/if}

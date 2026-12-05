@@ -1,6 +1,7 @@
 <script lang="ts">
   // The how-to, written like the instruction card taped inside a rental case.
-  let { onClose }: { onClose: () => void } = $props();
+  let { onClose, onDemo }: { onClose: () => void; onDemo?: () => void } = $props();
+  const TAKEOUT = "https://takeout.google.com/settings/takeout/custom/youtube";
 
   // Move focus into the sheet, keep Tab inside it, close on Escape, then hand focus back.
   let sheet: HTMLDivElement;
@@ -21,9 +22,8 @@
   const steps = [
     {
       title: "Open Google Takeout for YouTube",
-      body: "Sign in with the account you watch YouTube on. If you use a brand account, switch to it first.",
+      body: "Use the button at the bottom. Sign in with the account you watch YouTube on; if you use a brand account, switch to it first.",
       chips: [],
-      link: true,
     },
     {
       title: "Pick only your history",
@@ -37,7 +37,7 @@
     },
     {
       title: "Bring the tape here",
-      body: "Google emails you a link, usually within minutes, sometimes hours. Download it and drop it here as it is. No need to unzip.",
+      body: "Google emails you a link, usually within minutes, sometimes hours. Come back to this page, download the file and drop it in as it is.",
       chips: [],
     },
   ];
@@ -52,7 +52,11 @@
   </header>
 
   <h2 id="tape-title" class="brand">Get your tape</h2>
-  <p class="lede">Four steps on Google's site, about two minutes of clicking. Then a short wait for the email.</p>
+  <ul class="facts">
+    <li><b>2 min</b><span>of clicking</span></li>
+    <li><b>Minutes to hours</b><span>until Google emails it</span></li>
+    <li><b>1 .zip</b><span>drop it in, no unzipping</span></li>
+  </ul>
 
   <ol class="steps">
     {#each steps as s, i}
@@ -63,12 +67,6 @@
           <p>{s.body}</p>
           {#if s.chips.length}
             <div class="chips">{#each s.chips as c}<span class="chip">{c}</span>{/each}</div>
-          {/if}
-          {#if s.link}
-            <a class="go" href="https://takeout.google.com/settings/takeout/custom/youtube" target="_blank" rel="noopener noreferrer">
-              Open Google Takeout
-              <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2h7v7M12 2L3 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
-            </a>
           {/if}
         </div>
       </li>
@@ -94,7 +92,13 @@
 
   <p class="privacy">Your file is read inside this page, on your device. There is no server to send it to; close the tab and it's gone.</p>
 
-  <button class="done" onclick={onClose}>Got it</button>
+  <div class="dock">
+    <a class="primary" href={TAKEOUT} target="_blank" rel="noopener noreferrer">
+      Open Google Takeout
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M5 2h7v7M12 2L3 11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+    </a>
+    {#if onDemo}<button class="secondary" onclick={() => { onClose(); onDemo?.(); }}>Play the demo while you wait</button>{/if}
+  </div>
 </div>
 
 <style>
@@ -108,7 +112,10 @@
   .top { display: flex; justify-content: space-between; align-items: center; color: var(--paper-mute); }
   .x { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: var(--case); color: var(--paper); border-radius: 50%; }
   h2 { font-size: clamp(40px, 12cqw, 52px); }
-  .lede { font-size: 17px; line-height: 1.45; margin-top: -6px; }
+  .facts { list-style: none; padding: 0; margin-top: -6px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .facts li { display: grid; gap: 2px; background: var(--case); color: var(--paper); padding: 8px 10px; border-radius: 6px; }
+  .facts b { font-family: var(--f-brand); font-style: italic; font-weight: 900; font-size: 15px; line-height: 1.1; color: var(--sticker); }
+  .facts span { font-size: 12.5px; line-height: 1.3; opacity: 0.85; }
 
   .steps { list-style: none; padding: 0; display: grid; gap: 16px; }
   .steps li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: start; }
@@ -125,11 +132,6 @@
   .text p { font-size: 15.5px; line-height: 1.45; color: #2b2b33; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
   .chip { background: #e6e6ee; border: 1px solid #cfcfda; border-radius: 999px; padding: 4px 10px; font-size: 13.5px; font-weight: 600; }
-  .go {
-    justify-self: start; display: inline-flex; align-items: center; gap: 8px; margin-top: 4px;
-    background: var(--signal); color: var(--paper); text-decoration: none;
-    padding: 11px 16px; border-radius: 8px; font-weight: 800; font-size: 16px; min-height: 44px;
-  }
 
   .accepts h3, .good h3 { margin-bottom: 10px; }
   .accepts ul { list-style: none; padding: 0; display: grid; gap: 8px; }
@@ -141,11 +143,12 @@
   .tag span { font-size: 14px; opacity: 0.85; }
   .good ul { padding-left: 1.1em; display: grid; gap: 8px; font-size: 15px; line-height: 1.45; color: #2b2b33; }
   .privacy { font-size: 14px; line-height: 1.45; color: var(--paper-mute); }
-  .done {
-    position: sticky; bottom: 0; flex: none;
-    min-height: 56px; border: 0; border-radius: 10px;
-    background: var(--case); color: var(--sticker);
-    font-family: var(--f-brand); font-style: italic; font-weight: 900; font-stretch: 120%; font-size: 22px;
-    box-shadow: 0 -12px 18px var(--paper);
+  /* The one thing to do next stays in reach while the steps scroll. */
+  .dock { position: sticky; bottom: 0; flex: none; display: grid; gap: 8px; padding-top: 10px; background: var(--paper); box-shadow: 0 -12px 18px var(--paper); }
+  .dock .primary {
+    display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border-radius: 10px;
+    background: var(--case); color: var(--sticker); text-decoration: none;
+    font-family: var(--f-brand); font-style: italic; font-weight: 900; font-stretch: 115%; font-size: 21px;
   }
+  .dock .secondary { min-height: 44px; border-radius: 10px; border: 1.5px solid var(--case); background: none; color: var(--case); font-size: 15px; font-weight: 700; }
 </style>

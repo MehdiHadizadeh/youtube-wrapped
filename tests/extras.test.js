@@ -78,3 +78,26 @@ test("Shorts scrolling stays out of sittings and rankings, and feeds the daily g
   assert.deepEqual(r.daily.map(([, n]) => n), [30, 4]);
   assert.equal(r.busiestDay.count, 30);
 });
+
+test("fast skipping is not Shorts before Shorts existed", () => {
+  const recs = [];
+  // 2019: a tutorial playlist clicked through seconds apart.
+  for (let i = 0; i < 12; i++) recs.push(watch(`p${i}`, new Date(Date.UTC(2019, 4, 1, 10, 0, i * 8)).toISOString(), "Tutorials"));
+  const a = analyze(recs, { timeZone: "UTC" });
+  assert.equal(a.perYear[2019].shortsFeed.plays, 0);
+});
+
+test("a quick play right before a Short counts as a Short, a long one after it does not", () => {
+  const t0 = Date.UTC(2026, 3, 1, 20);
+  const at = (s) => new Date(t0 + s * 1000).toISOString();
+  const recs = [
+    watch("aaaaaaaaaaa", at(0), "Mixed"),
+    classifyEntry({ header: "YouTube", title: "Watched Goal of the week #shorts", titleUrl: "https://www.youtube.com/watch?v=bbbbbbbbbbb", time: at(60), subtitles: [{ name: "Mixed", url: "https://www.youtube.com/channel/Mixed" }] }),
+    watch("ccccccccccc", at(120), "Mixed"),
+    watch("ddddddddddd", at(2000), "Other"),
+  ];
+  const r = analyze(recs, { timeZone: "UTC" }).perYear[2026];
+  // The first play lasted a minute and led into the Short; the third ran 31 minutes.
+  assert.equal(r.shortsFeed.plays, 2);
+  assert.equal(r.shortsFeed.certain, 1);
+});

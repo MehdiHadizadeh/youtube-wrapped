@@ -16,6 +16,8 @@
   let live = $derived(r.totals.videos - r.totals.removed);
   let when = $derived(all ? `Since ${fmt.monthYear(r.start)}` : "This year");
   let showRule = $state(false);
+  // Big names shrink to fit their longest word, so a word never breaks mid-way.
+  const longest = (name: string) => Math.max(6, ...name.split(/s+/).map((w) => w.length));
   const vid = (url: string) => url.match(/[?&]v=([\w-]+)/)?.[1] ?? url.match(/(?:shorts\/|youtu\.be\/)([\w-]+)/)?.[1] ?? null;
 
   let daysOffered = $derived.by(() => {
@@ -198,7 +200,7 @@
     <p class="hand lead">Number one on your shelf</p>
     <div class="who">
       <Avatar url={top.url ?? top.key} name={top.name} size={112} on={data.thumbs} />
-      <p class="brand big name1" dir="auto">{top.name}</p>
+      <p class="brand big name1" dir="auto" style:--w={longest(top.name)}>{top.name}</p>
     </div>
     <div class="row">
       <div class="lab tilt-l"><p class="brand mid">{num(top.count)}</p><p class="cap">plays</p></div>
@@ -222,7 +224,7 @@
     <p class="body-lg">creators you watched for the first time this year. The ones that stuck:</p>
     <div class="labels">
       {#each r.discoveries.slice(0, 3) as c, i}
-        <div class="lab {i % 2 ? 'tilt-r indent' : 'tilt-l'} kv"><p class="hand title" dir="auto">{c.name}</p><p class="brand kv-n">{num(c.count)}</p></div>
+        <div class="lab {i % 2 ? 'tilt-r indent' : 'tilt-l'} kv"><Avatar url={c.url ?? c.key} name={c.name} size={40} on={data.thumbs} /><p class="hand title" dir="auto">{c.name}</p><p class="brand kv-n">{num(c.count)}</p></div>
       {/each}
     </div>
 
@@ -231,7 +233,7 @@
     <p class="hand lead">Your longest relationship</p>
     <div class="who">
       <Avatar url={c.url ?? c.key} name={c.name} size={112} on={data.thumbs} />
-      <p class="brand big name1" dir="auto">{c.name}</p>
+      <p class="brand big name1" dir="auto" style:--w={longest(c.name)}>{c.name}</p>
     </div>
     <p class="body-lg">From {fmt.date(c.first)} to {fmt.date(c.last)}: {num(c.total)} plays.</p>
     {#if r.ghosts[0]}<p class="note foot" dir="auto">You ghosted <bdi>{r.ghosts[0].name}</bdi> after {num(r.ghosts[0].total)} plays. Last seen {fmt.date(r.ghosts[0].last)}.</p>{/if}
@@ -351,9 +353,10 @@
   @keyframes slide-in { from { transform: translateX(-110%); } }
   @keyframes slap { from { opacity: 0; scale: 1.25; } }
 
-  .name1 { overflow-wrap: anywhere; }
+  .name1 { overflow-wrap: anywhere; font-size: min(clamp(40px, 13cqw, 58px), calc(150cqw / var(--w, 6))); }
   .labels { display: grid; gap: 10px; }
-  .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .kv { display: flex; align-items: center; gap: 12px; }
+  .kv .title { flex: 1; min-width: 0; -webkit-line-clamp: 2; line-clamp: 2; }
   .kv-n { font-size: 22px; flex: none; }
   .title { font-family: var(--f-body); font-weight: 800; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .big-title { font-size: 21px; }
