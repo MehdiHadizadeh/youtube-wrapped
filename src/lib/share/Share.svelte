@@ -118,7 +118,8 @@
         </button>
       </div>
       <div class="style-name">
-        <p class="brand" aria-live="polite">{spec.name} <span class="size">{spec.w > spec.h ? "Post" : "Story"} · {spec.w}×{spec.h}</span></p>
+        <p class="brand" aria-live="polite">{spec.name}</p>
+        <p class="size">{spec.w > spec.h ? "Post" : "Story"} · {spec.w}×{spec.h}</p>
         <div class="dots" role="tablist" aria-label="Card style">
           {#each STYLES as s}<button role="tab" aria-selected={s.id === style} aria-label={s.name} class:on={s.id === style} onclick={() => (style = s.id)}><i></i></button>{/each}
         </div>
@@ -209,8 +210,10 @@
   }
   .frame canvas.ready { opacity: 1; }
   .style-name { display: grid; justify-items: center; gap: 0; }
-  .style-name .brand { font-size: 22px; color: var(--sticker); margin: 0; }
-  .size { font-family: var(--f-body); font-style: normal; font-size: 13px; font-weight: 600; color: rgb(247 247 242 / 0.75); margin-inline-start: 6px; }
+  /* One line each, whatever the style's name, so nothing below moves when swiping. */
+  .style-name p { white-space: nowrap; margin: 0; }
+  .style-name .brand { font-size: 22px; line-height: 1.1; color: var(--sticker); }
+  .size { font-size: 12px; font-weight: 600; line-height: 1.3; color: rgb(247 247 242 / 0.75); }
   .dots { display: flex; }
   .dots button { width: 28px; height: 28px; border: 0; background: none; display: grid; place-items: center; padding: 0; }
   .dots i { width: 7px; height: 7px; border-radius: 4px; background: rgb(255 255 255 / 0.45); transition: width 0.2s; }

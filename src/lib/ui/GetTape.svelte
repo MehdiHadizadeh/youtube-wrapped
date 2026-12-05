@@ -105,7 +105,7 @@
   .sheet {
     position: absolute; inset: 0; z-index: 5;
     background: var(--paper); color: var(--paper-ink);
-    padding: 18px 20px 20px;
+    padding: 18px 20px 0;
     display: flex; flex-direction: column; gap: 18px;
     overflow-y: auto;
   }
@@ -144,7 +144,7 @@
   .good ul { padding-left: 1.1em; display: grid; gap: 8px; font-size: 15px; line-height: 1.45; color: #2b2b33; }
   .privacy { font-size: 14px; line-height: 1.45; color: var(--paper-mute); }
   /* The one thing to do next stays in reach while the steps scroll. */
-  .dock { position: sticky; bottom: 0; flex: none; display: grid; gap: 8px; padding-top: 10px; background: var(--paper); box-shadow: 0 -12px 18px var(--paper); }
+  .dock { position: sticky; bottom: 0; flex: none; display: grid; gap: 8px; padding: 10px 0 max(20px, env(safe-area-inset-bottom)); background: var(--paper); box-shadow: 0 -12px 18px var(--paper); }
   .dock .primary {
     display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border-radius: 10px;
     background: var(--case); color: var(--sticker); text-decoration: none;
