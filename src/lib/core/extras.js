@@ -62,85 +62,115 @@ function queryOf(entry) {
 }
 
 /**
- * Viewer archetypes. Each rule scores how far a report goes past its threshold;
- * the highest score wins. The rule text is shown to the user as written here.
+ * Viewer archetypes. Each habit is scored from "typical" (0) to "extreme" (1) on the
+ * regular videos you chose (Shorts and YouTube Music are measured separately), so no
+ * single habit wins just because its raw number is large. The strongest habit names you;
+ * two habits within 0.05 of each other make a pair ("Night Owl Loyalist"). The rule text
+ * is shown to the viewer as written here.
  */
+const clamp01 = (x) => Math.max(0, Math.min(1, x));
+const scale = (x, typical, extreme) => clamp01((x - typical) / (extreme - typical));
+const pctOf = (x) => `${Math.round(x * 100)}%`;
+const n = (x) => x.toLocaleString("en-US");
+const DAY = 86400000;
+
+function signals(r) {
+  const long = Math.max(1, r.totals.long ?? r.totals.videos - r.totals.removed);
+  const days = Math.max(1, Math.round((r.end - r.start) / DAY) + 1);
+  const weeks = Math.max(1, r.totals.activeDays / 7);
+  const top1 = r.topChannels[0]?.count ?? 0;
+  const top10 = r.topChannels.slice(0, 10).reduce((a, c) => a + c.count, 0);
+  const wd = r.weekdays ?? [];
+  const weekdaysTotal = wd.reduce((a, b) => a + b, 0) || 1;
+  const repeats = (r.rewatched ?? []).reduce((a, v) => a + (v.count - 1), 0);
+  return {
+    long, days,
+    night: r.night.share,
+    top1: top1 / long,
+    spread: 1 - top10 / long,
+    binge: r.sessions.binges / weeks,
+    regular: r.totals.activeDays / days,
+    shorts: r.totals.videos ? r.shortsFeed.plays / r.totals.videos : 0,
+    weekend: ((wd[5] ?? 0) + (wd[6] ?? 0)) / weekdaysTotal,
+    rewatch: repeats / long,
+    music: r.totals.videos ? r.totals.music / r.totals.videos : 0,
+  };
+}
+
 export const ARCHETYPES = [
   {
-    id: "night",
-    name: "The 2 AM Scholar",
-    rule: "At least 1 in 5 of your plays started between midnight and 05:00.",
-    score: (r) => r.night.share / 0.2,
-    facts: (r) => [`${pct(r.night.share)} of plays after midnight`, `${r.night.lateNights} nights still watching past 02:00`],
+    id: "night", name: "Night Owl", rule: "Scored on the share of your videos started between midnight and 05:00 (8% is typical, 35% is the top).",
+    score: (s) => scale(s.night, 0.08, 0.35),
+    line: (r) => `${pctOf(r.night.share)} of your videos started after midnight. ${r.night.lateNights} nights you were still up past 02:00.`,
   },
   {
-    id: "loyal",
-    name: "The Loyalist",
-    rule: "Your top creator took at least 12% of your plays.",
-    score: (r) => (r.topChannels[0] ? r.topChannels[0].count / Math.max(1, liveCount(r)) : 0) / 0.12,
-    facts: (r) => [`${pct(r.topChannels[0].count / Math.max(1, liveCount(r)))} of plays went to ${r.topChannels[0].name}`],
+    id: "loyal", name: "Loyalist", rule: "Scored on how much of your watching went to your number one creator (5% is typical, 25% is the top).",
+    score: (s) => scale(s.top1, 0.05, 0.25),
+    line: (r, s) => `${pctOf(s.top1)} of your videos went to ${r.topChannels[0]?.name}. They don't know you exist.`,
   },
   {
-    id: "binge",
-    name: "The Binge Pilot",
-    rule: "At least 8 sittings of 20 or more videos with under 30 minutes between them.",
-    score: (r) => r.sessions.binges / 8,
-    facts: (r) => [`${r.sessions.binges} sittings of 20+ videos`, r.sessions.longest ? `Longest: ${r.sessions.longest.count} in a row` : null],
+    id: "explorer", name: "Explorer", rule: "Scored on how much of your watching fell outside your top 10 creators (40% is typical, 85% is the top).",
+    score: (s) => scale(s.spread, 0.4, 0.85),
+    line: (r) => `${n(r.totals.channels)} different creators, ${n(r.totals.newChannels)} of them new.`,
   },
   {
-    id: "explorer",
-    name: "The Explorer",
-    rule: "Every second or third video came from a different creator (distinct creators at least 35% of plays).",
-    score: (r) => (r.totals.channels / Math.max(1, liveCount(r))) / 0.35,
-    facts: (r) => [`${r.totals.channels.toLocaleString("en-US")} different creators`, `${r.totals.newChannels.toLocaleString("en-US")} of them new this year`],
+    id: "binge", name: "Binge Pilot", rule: "Scored on sittings of 20 or more videos per active week (none is typical, one a week is the top).",
+    score: (s) => scale(s.binge, 0, 1),
+    line: (r) => `${n(r.sessions.binges)} sittings of 20+ videos. The longest ran ${r.sessions.longest?.count ?? 0} in a row.`,
   },
   {
-    id: "regular",
-    name: "The Daily Regular",
-    rule: "You watched something on at least 300 days of the year.",
-    score: (r) => r.totals.activeDays / 300,
-    facts: (r) => [`${r.totals.activeDays} active days`, r.streak ? `${r.streak.days}-day streak` : null],
+    id: "regular", name: "Daily Regular", rule: "Scored on the share of days in your file with at least one play (50% is typical, 95% is the top).",
+    score: (s) => scale(s.regular, 0.5, 0.95),
+    line: (r) => `You showed up on ${n(r.totals.activeDays)} days${r.streak ? `, ${r.streak.days} of them in a row` : ""}.`,
   },
   {
-    id: "scroller",
-    name: "The Shorts Scroller",
-    rule: "At least half your plays look like Shorts (3+ plays under 75 seconds apart, or #shorts).",
-    score: (r) => (r.totals.shorts / Math.max(1, r.totals.videos)) / 0.5,
-    facts: (r) => [`${pct(r.totals.shorts / Math.max(1, r.totals.videos))} of plays look like Shorts`],
+    id: "scroller", name: "Shorts Scroller", rule: "Scored on the share of plays that look like Shorts (15% is typical, 70% is the top).",
+    score: (s) => scale(s.shorts, 0.15, 0.7),
+    line: (r) => `${n(r.shortsFeed.plays)} plays looked like Shorts. ${r.shortsFeed.longest ? `Your longest scroll: ${r.shortsFeed.longest.count} in a row.` : ""}`.trim(),
+  },
+  {
+    id: "weekend", name: "Weekend Warrior", rule: "Scored on the share of your videos played on Saturday and Sunday (29% is typical, 50% is the top).",
+    score: (s) => scale(s.weekend, 0.29, 0.5),
+    line: (r, s) => `${pctOf(s.weekend)} of your watching happened on weekends.`,
+  },
+  {
+    id: "rewatch", name: "Rewatcher", rule: "Scored on repeat plays of the same video (2% of your videos is typical, 12% is the top).",
+    score: (s) => scale(s.rewatch, 0.02, 0.12),
+    line: (r) => (r.rewatched[0] ? `You played one video ${r.rewatched[0].count} times. Comfort viewing counts.` : "You come back to the same videos."),
+  },
+  {
+    id: "music", name: "Jukebox", rule: "Scored on the share of plays from YouTube Music (10% is typical, 50% is the top).",
+    score: (s) => scale(s.music, 0.1, 0.5),
+    line: (r) => `${n(r.totals.music)} plays came from YouTube Music.`,
   },
 ];
 
-const FALLBACK = {
-  id: "steady",
-  name: "The Steady Viewer",
-  rule: "No single habit stood out past its threshold, so you get the even-keeled one.",
-  facts: (r) => [`${r.totals.activeDays} active days`, `${r.totals.channels.toLocaleString("en-US")} creators`],
-};
+const PRIORITY = ["night", "loyal", "rewatch", "binge", "scroller", "explorer", "weekend", "music", "regular"];
 
-// Regular plays (Shorts not counted), the base for "share of your videos".
-function liveCount(r) {
-  return r.totals.long ?? r.totals.videos - r.totals.removed;
-}
-
-function pct(x) {
-  return `${Math.round(x * 100)}%`;
-}
-
-/** Picks the archetype for one year's report, with up to three facts and the rule. */
+/** Picks the archetype for a report: name, one quotable line, the rule, and three facts. */
 export function archetypeOf(report) {
-  let best = null;
-  for (const a of ARCHETYPES) {
-    const s = a.score(report);
-    if (s >= 1 && (!best || s > best.s)) best = { a, s };
+  const s = signals(report);
+  if (s.long < 200 || report.totals.activeDays < 30) {
+    return {
+      id: "early", name: "Too Early to Tell", rule: "A genre needs at least 200 videos over 30 days.",
+      line: `${n(report.totals.videos)} plays so far. Come back when the tape is longer.`, facts: [`${n(report.totals.activeDays)} active days`],
+    };
   }
-  const a = best?.a ?? FALLBACK;
-  const facts = a.facts(report).filter(Boolean);
-  // Pad with the strongest other signals so the verdict always shows three facts.
-  const extra = [
-    report.peak?.count ? `Peak: ${["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"][report.peak.weekday]} at ${String(report.peak.hour).padStart(2, "0")}:00` : null,
-    report.streak ? `${report.streak.days}-day streak` : null,
-    `${report.totals.channels.toLocaleString("en-US")} creators`,
-  ].filter((f) => f && !facts.includes(f));
-  while (facts.length < 3 && extra.length) facts.push(extra.shift());
-  return { id: a.id, name: a.name, rule: a.rule, facts };
+  const ranked = ARCHETYPES.map((a) => ({ a, v: a.score(s) }))
+    .sort((x, y) => y.v - x.v || PRIORITY.indexOf(x.a.id) - PRIORITY.indexOf(y.a.id));
+  const [first, second] = ranked;
+  if (first.v <= 0) {
+    return { id: "steady", name: "Steady Viewer", rule: "No habit stood out from typical viewing.", line: `${n(report.totals.activeDays)} days, ${n(report.totals.channels)} creators, no extremes.`, facts: [] };
+  }
+  const pair = second && second.v > 0 && first.v - second.v <= 0.05;
+  const name = pair ? `${second.a.name} ${first.a.name}`.replace(/(\w+) \1/, "$1") : first.a.name;
+  const facts = [first.a.line(report, s), pair ? second.a.line(report, s) : null, ...ranked.slice(pair ? 2 : 1, 4).filter((x) => x.v > 0).map((x) => x.a.line(report, s))]
+    .filter(Boolean).slice(0, 3);
+  return {
+    id: first.a.id,
+    name: `The ${name}`,
+    rule: pair ? `${first.a.rule} Close second: ${second.a.rule}` : first.a.rule,
+    line: first.a.line(report, s),
+    facts,
+  };
 }

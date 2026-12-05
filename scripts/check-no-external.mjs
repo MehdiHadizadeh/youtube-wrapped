@@ -10,6 +10,7 @@ const ALLOWED = [
   "https://takeout.google.com/", // where users get their export (a link, never fetched)
   "https://svelte.dev/e/", // text inside Svelte's error messages, never requested
   "https://i.ytimg.com", // opt-in video thumbnails, loaded only when the viewer turns them on
+  "https://mehdihadizadeh.github.io/youtube-wrapped/", // the site itself, for link previews
 ];
 // The opt-in picture relay, from the build environment or a local .env file.
 const relay =

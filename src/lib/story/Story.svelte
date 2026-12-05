@@ -2,20 +2,23 @@
   import Slide from "./Slide.svelte";
   import type { Slide as S, StoryData } from "./slides";
 
-  let { slides, data, timeZone, onShare, onExit }: {
-    slides: S[]; data: StoryData; timeZone: string; onShare: () => void; onExit: () => void;
+  let { slides, data, timeZone, onShare, onExit, start = 0, hold = false }: {
+    slides: S[]; data: StoryData; timeZone: string; onShare: (at: number) => void; onExit: () => void;
+    start?: number; hold?: boolean;
   } = $props();
 
   const DURATION = 8000;
-  let i = $state(0);
-  let paused = $state(false);
+  let i = $state(Math.min(start, slides.length - 1));
+  let paused = $state(hold);
   let elapsed = $state(0);
   let last = 0;
   let raf = 0;
   let current = $derived(slides[i]);
-  let auto = $derived(!["verdict", "outro"].includes(current.kind));
+  const auto = true;
 
   function go(n: number) {
+    // Past the last slide the story ends on the card page.
+    if (n >= slides.length) return onShare(i);
     const next = Math.max(0, Math.min(slides.length - 1, n));
     if (next === i) return;
     i = next;
@@ -38,7 +41,7 @@
   // Tap left third = back, rest = forward; hold = pause; horizontal swipe.
   let down: { x: number; y: number; t: number } | null = null;
   let holdTimer = 0;
-  const interactive = (t: EventTarget | null) => (t as HTMLElement | null)?.closest("button, a, input, select, label");
+  const interactive = (t: EventTarget | null) => t instanceof Element && t.closest("button, a, input, select, label");
 
   function onDown(e: PointerEvent) {
     if (interactive(e.target)) return;
@@ -76,7 +79,7 @@
 >
   {#key i}
     <div class="frame" role="group" aria-roledescription="slide" aria-label="{i + 1} of {slides.length}">
-      <Slide slide={current} {data} {timeZone} {onShare} onReplay={() => go(0)} onYears={onExit} />
+      <Slide slide={current} {data} {timeZone} onShare={() => onShare(i)} onReplay={() => go(0)} onYears={onExit} />
       <div class="sweep" aria-hidden="true"></div>
     </div>
   {/key}
@@ -88,14 +91,14 @@
       {/each}
     </div>
     <div class="osd top">
-      <span>{paused ? "Pause" : "Play"} · Act {current.act}</span>
+      <span>{paused ? "Pause" : "Play"} · Act {current.act}{data.demo ? " · Demo" : ""}</span>
       <button class="eject osd" onclick={onExit}>Eject</button>
     </div>
   </header>
 
   <div class="nav">
     <button class="vh" onclick={() => go(i - 1)} disabled={i === 0}>Previous slide</button>
-    <button class="vh" onclick={() => go(i + 1)} disabled={i === slides.length - 1}>Next slide</button>
+    <button class="vh" onclick={() => go(i + 1)}>{i === slides.length - 1 ? "Make your card" : "Next slide"}</button>
     <button class="vh" onclick={() => (paused = !paused)}>{paused ? "Resume" : "Pause"}</button>
   </div>
   <p class="vh" aria-live="polite">Slide {i + 1} of {slides.length}</p>

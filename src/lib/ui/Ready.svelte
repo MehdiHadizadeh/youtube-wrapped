@@ -5,9 +5,9 @@
   import { num, makeFmt } from "../format";
 
   let {
-    data, scope = $bindable(), withSearch = $bindable(), thumbs = $bindable(), timeZone, onPlay, onEject,
+    data, demo = false, scope = $bindable(), withSearch = $bindable(), thumbs = $bindable(), timeZone, onPlay, onEject,
   }: {
-    data: Done; scope: Scope; withSearch: boolean; thumbs: boolean; timeZone: string;
+    data: Done; demo?: boolean; scope: Scope; withSearch: boolean; thumbs: boolean; timeZone: string;
     onPlay: () => void; onEject: () => void;
   } = $props();
 
@@ -25,7 +25,7 @@
 
   <div class="head">
     <div>
-      <p class="osd dim">Tape ready</p>
+      <p class="osd dim">{demo ? "Demo tape ready" : "Tape ready"}</p>
       <h1 id="ready-title" class="brand">{num(data.analysis.all.totals.videos)}<br />plays</h1>
       <p class="range">{fmt.date(data.analysis.all.start)} to {fmt.date(data.analysis.all.end)}</p>
     </div>
@@ -55,6 +55,7 @@
       <p class="note lab hand">Your file covers {fmt.day(report.start)} to {fmt.day(report.end)} of {scope}. The story counts only those days.</p>
     {/if}
 
+    {#if demo}<p class="demo-note">A made-up viewer watching real, public videos, so you can see how it works. Drop your own export to get yours.</p>{/if}
     <div class="opts">
       <label class="toggle">
         <input type="checkbox" bind:checked={thumbs} />
@@ -119,4 +120,17 @@
     font-family: var(--f-brand); font-style: italic; font-weight: 900; font-stretch: 120%; font-size: 24px; letter-spacing: -0.02em;
   }
   .fine { font-size: 13px; opacity: 0.85; }
+  .demo-note { background: var(--sticker); color: var(--case); padding: 10px 12px; font-size: 15px; font-weight: 700; line-height: 1.35; border-radius: 4px; }
+  @container (min-width: 820px) {
+    .ready {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+      column-gap: 64px; padding: 32px 56px 28px;
+    }
+    .bar { grid-column: 1 / -1; }
+    .head { grid-template-columns: minmax(0, 1fr); align-self: center; justify-items: start; gap: 28px; }
+    .head h1 { font-size: clamp(56px, 7cqw, 88px); }
+    .tape { width: min(70%, 340px); }
+    .controls { align-self: center; margin-top: 0; }
+    .play { position: static; box-shadow: none; }
+  }
 </style>

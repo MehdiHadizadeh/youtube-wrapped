@@ -7,6 +7,7 @@
   import { ingest, type IngestError } from "./lib/ingest/client";
   import type { Done, Found } from "./lib/ingest/types";
   import { buildStory, mergeSearches, type Scope } from "./lib/story/slides";
+  import { demoFiles } from "./lib/demo/sample";
 
   type Phase = "home" | "loading" | "ready" | "story" | "share";
 
@@ -18,7 +19,10 @@
   let data = $state.raw<Done | null>(null);
   let scope = $state<Scope>("all");
   let withSearch = $state(false);
-  let thumbs = $state(false);
+  // Pictures are on by default; the tape picker has a switch to turn them off.
+  let thumbs = $state(true);
+  /** True while the synthetic demo tape is loaded instead of a real export. */
+  let demo = $state(false);
 
   let count = $state(0);
   let label = $state("");
@@ -32,7 +36,30 @@
     READ: "The file couldn't be read. If it's a split archive, drop all the parts together.",
   };
 
-  async function onFiles(files: File[]) {
+  // Deep links: ?demo opens the demo tape (shareable, no upload needed). On the demo,
+  // &scope=2026|all, &phase=story|share and &slide=N jump straight to a screen.
+  const link = new URLSearchParams(location.search);
+  let start = $state(0);
+  let hold = $state(false);
+  function applyLink() {
+    if (!demo) return;
+    const sc = link.get("scope");
+    if (sc === "all") scope = "all";
+    else if (sc && data?.analysis.years.includes(+sc)) scope = +sc;
+    const ph = link.get("phase");
+    if (ph === "story" || ph === "share") phase = ph;
+    start = Math.max(0, +(link.get("slide") ?? 0) || 0);
+    hold = link.has("hold");
+  }
+  if (link.has("demo")) queueMicrotask(() => onDemo());
+
+  function onDemo() {
+    onFiles(demoFiles(), true);
+  }
+
+  async function onFiles(files: File[], isDemo = false) {
+    demo = isDemo;
+    if (isDemo) withSearch = true;
     error = null;
     phase = "loading";
     count = 0; label = ""; parse = null; found = [];
@@ -46,6 +73,7 @@
       });
       scope = data.analysis.years[0];
       phase = "ready";
+      applyLink();
     } catch (e) {
       error = MESSAGES[(e as IngestError).code] ?? MESSAGES.READ;
       phase = "home";
@@ -59,21 +87,27 @@
     if (!report) return null;
     const search = withSearch ? (scope === "all" ? mergeSearches(data.searches) : data.searches[scope] ?? null) : null;
     const years = a.years.map((y) => ({ year: y, plays: a.perYear[y].totals.videos }));
-    return buildStory(scope, report, search, years, thumbs);
+    return buildStory(scope, report, search, years, thumbs, demo);
   });
 </script>
 
-<main class="stage">
+<main class="stage" class:story={phase === "story"}>
   {#if phase === "home"}
-    <Home {onFiles} {error} />
+    <Home onFiles={(f) => onFiles(f)} {onDemo} {error} />
   {:else if phase === "loading"}
     <Loading {count} {label} {parse} {found} />
   {:else if phase === "ready" && data}
-    <Ready {data} bind:scope bind:withSearch bind:thumbs {timeZone} onPlay={() => (phase = "story")} onEject={() => { data = null; phase = "home"; }} />
+    <Ready {data} {demo} bind:scope bind:withSearch bind:thumbs {timeZone} onPlay={() => (phase = "story")} onEject={() => { data = null; phase = "home"; }} />
   {:else if phase === "story" && story}
-    <Story slides={story.slides} data={story.data} {timeZone} onShare={() => (phase = "share")} onExit={() => (phase = "ready")} />
+    <Story slides={story.slides} data={story.data} {timeZone} {start} {hold} onShare={(at) => { start = at; phase = "share"; }} onExit={() => { start = 0; phase = "ready"; }} />
   {:else if phase === "share" && story}
-    <Share data={story.data} onBack={() => (phase = "story")} />
+    {#key scope}
+      <Share data={story.data} {demo} years={data?.analysis.years ?? []} {scope}
+        onBack={() => { hold = true; phase = "story"; }}
+        onReplay={() => { start = 0; hold = false; phase = "story"; }}
+        onScope={(s) => { scope = s; }}
+        onEject={() => { data = null; start = 0; phase = "home"; }} />
+    {/key}
   {/if}
 </main>
 
@@ -86,13 +120,22 @@
     container-type: size;
     isolation: isolate;
   }
-  @media (min-width: 560px) {
+  /* Past phone width the app sits on a stage: the story keeps a 9:16 screen sized by the
+     window's height; the other screens widen, and split into two columns from 1000px. */
+  @media (min-width: 560px) and (min-height: 560px) {
     .stage {
-      width: min(440px, 100vw);
+      width: min(440px, 100vw - 48px);
       height: min(100dvh - 48px, 920px);
       margin: 24px auto;
       border-radius: 28px;
       box-shadow: 0 30px 80px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
     }
+    .stage.story { width: min(100vw - 48px, (min(100dvh - 48px, 960px)) * 9 / 16); height: min(100dvh - 48px, 960px); }
+  }
+  @media (min-width: 700px) and (min-height: 560px) {
+    .stage:not(.story) { width: min(640px, 100vw - 64px); }
+  }
+  @media (min-width: 1000px) and (min-height: 560px) {
+    .stage:not(.story) { width: min(1180px, 100vw - 80px); height: min(100dvh - 64px, 820px); margin: 32px auto; }
   }
 </style>

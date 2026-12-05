@@ -1,7 +1,7 @@
 <script lang="ts">
   import Cassette from "./Cassette.svelte";
   import GetTape from "./GetTape.svelte";
-  let { onFiles, error = null }: { onFiles: (files: File[]) => void; error?: string | null } = $props();
+  let { onFiles, onDemo, error = null }: { onFiles: (files: File[]) => void; onDemo: () => void; error?: string | null } = $props();
   let input: HTMLInputElement;
   let dragging = $state(false);
   let help = $state(false);
@@ -41,9 +41,13 @@
     <button class="insert" onclick={() => input.click()}>
       <span class="mouth" aria-hidden="true"></span>
       <span class="osd cta">Insert your Takeout</span>
-      <span class="types">.zip (all parts) · watch-history .html or .json</span>
+      <span class="types">The .zip Google emails you with your YouTube history (all parts), or the watch-history .html or .json inside it</span>
     </button>
-    <p class="hint">Don't have it yet? <button class="link" onclick={() => (help = true)}>Get your tape in four steps</button>.</p>
+    <button class="demo" onclick={onDemo}>
+      <svg width="18" height="18" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
+      Play the demo tape
+    </button>
+    <p class="hint">No export yet? Google Takeout is Google's download-your-data page. <button class="link" onclick={() => (help = true)}>Get your tape in four steps</button>.</p>
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <input
       bind:this={input}
@@ -98,9 +102,30 @@
   .cta { font-size: 20px; color: var(--sticker); }
   .types { font-size: 14px; font-weight: 600; color: rgb(247 247 242 / 0.85); }
   .hint { font-size: 15px; line-height: 1.4; }
+  .demo {
+    display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px;
+    background: none; color: var(--paper); border: 2px solid var(--paper); border-radius: 10px;
+    font-family: var(--f-brand); font-style: italic; font-weight: 900; font-stretch: 115%; font-size: 19px;
+  }
+  .demo:hover { background: rgb(247 247 242 / 0.1); }
   .link { background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
   .err { background: var(--paper); color: var(--case); padding: 10px 12px; font-weight: 600; font-size: 15px; }
   .foot { font-size: 13px; }
+  @container (min-width: 820px) {
+    .home {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto auto auto minmax(0, 1fr) auto;
+      column-gap: 64px; padding: 32px 56px 28px;
+    }
+    .bar { grid-column: 1 / -1; }
+    .hero-tape { grid-column: 2; grid-row: 2 / 7; }
+    .hero-tape .tilt { width: min(92%, 480px); }
+    .title { grid-column: 1; grid-row: 3; }
+    h1 { font-size: clamp(60px, 7.4cqw, 92px); }
+    .props { grid-column: 1; grid-row: 4; }
+    .slot { grid-column: 1; grid-row: 5; max-width: 520px; }
+    .foot { grid-row: 7; }
+  }
   .safe { color: var(--sticker); }
 
 </style>
