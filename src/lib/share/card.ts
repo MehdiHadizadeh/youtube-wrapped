@@ -499,10 +499,13 @@ function drawWide(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
   const rx = Lb.x + Lb.w - 420;
   if (o.names) {
     plain(ctx, `400 22px ${OSD}`, 2); ctx.fillStyle = C.mute; ctx.fillText("STARRING", rx, Lb.y + 50);
-    plain(ctx, `400 38px ${HAND}`); ctx.fillStyle = C.case;
-    f.top.slice(0, 4).forEach((c, i) => ctx.fillText(ellipsize(ctx, `${i + 1} ${c.name}`, 390), rx, Lb.y + 100 + i * 48));
+    f.top.slice(0, 4).forEach((c, i) => {
+      const yy = Lb.y + 100 + i * 48;
+      if (o.pictures) logoDisc(ctx, pics.logos[i] ?? null, c.name, rx + 16, yy - 12, 30, C.case);
+      plain(ctx, `400 38px ${HAND}`); ctx.fillStyle = C.case;
+      ctx.fillText(ellipsize(ctx, o.pictures ? c.name : `${i + 1} ${c.name}`, o.pictures ? 340 : 390), o.pictures ? rx + 46 : rx, yy);
+    });
   }
-  if (o.pictures && f.top[0]) logoDisc(ctx, pics.logos[0] ?? null, f.no1, rx - 78, Lb.y + 112, 96, C.case);
 
   // Window with two reels; the most-played video sits to its left.
   const wy = Lb.y + Lb.h + 40, ww = 380, wx = B.x + 330;
