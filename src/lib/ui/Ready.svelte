@@ -55,12 +55,12 @@
       <p class="note lab hand">Your file covers {fmt.day(report.start)} to {fmt.day(report.end)} of {scope}. The story counts only those days.</p>
     {/if}
 
-    {#if demo}<p class="demo-note">A made-up viewer with invented creators, so you can see how it works. Drop your own export to get yours.</p>{/if}
+    {#if demo}<p class="demo-note">A made-up viewer watching real, public videos, so you can see how it works. Drop your own export to get yours.</p>{/if}
     <div class="opts">
-      {#if !demo}<label class="toggle">
+      <label class="toggle">
         <input type="checkbox" bind:checked={thumbs} />
         <span>Show pictures<small>Video thumbnails load from YouTube's image server; creator pictures come through our small image relay, which only receives channel IDs. Your history never leaves this device.</small></span>
-      </label>{/if}
+      </label>
       {#if searchCount}
         <label class="toggle">
           <input type="checkbox" bind:checked={withSearch} />
@@ -121,4 +121,16 @@
   }
   .fine { font-size: 13px; opacity: 0.85; }
   .demo-note { background: var(--sticker); color: var(--case); padding: 10px 12px; font-size: 15px; font-weight: 700; line-height: 1.35; border-radius: 4px; }
+  @container (min-width: 820px) {
+    .ready {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+      column-gap: 64px; padding: 32px 56px 28px;
+    }
+    .bar { grid-column: 1 / -1; }
+    .head { grid-template-columns: minmax(0, 1fr); align-self: center; justify-items: start; gap: 28px; }
+    .head h1 { font-size: clamp(56px, 7cqw, 88px); }
+    .tape { width: min(70%, 340px); }
+    .controls { align-self: center; margin-top: 0; }
+    .play { position: static; box-shadow: none; }
+  }
 </style>

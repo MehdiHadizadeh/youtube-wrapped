@@ -2,6 +2,22 @@
   // The how-to, written like the instruction card taped inside a rental case.
   let { onClose }: { onClose: () => void } = $props();
 
+  // Move focus into the sheet, keep Tab inside it, close on Escape, then hand focus back.
+  let sheet: HTMLDivElement;
+  $effect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    sheet.querySelector<HTMLElement>("button")?.focus();
+    return () => before?.focus();
+  });
+  function onKey(e: KeyboardEvent) {
+    if (e.key === "Escape") { e.stopPropagation(); onClose(); return; }
+    if (e.key !== "Tab") return;
+    const items = [...sheet.querySelectorAll<HTMLElement>("a[href], button")];
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
   const steps = [
     {
       title: "Open Google Takeout for YouTube",
@@ -27,7 +43,7 @@
   ];
 </script>
 
-<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tape-title">
+<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tape-title" tabindex="-1" bind:this={sheet} onkeydown={onKey}>
   <header class="top">
     <p class="osd">Rental instructions</p>
     <button class="x" onclick={onClose} aria-label="Close instructions">
