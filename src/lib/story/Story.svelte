@@ -88,7 +88,7 @@
       {/each}
     </div>
     <div class="osd top">
-      <span>{paused ? "Pause" : "Play"} · Act {current.act}</span>
+      <span>{paused ? "Pause" : "Play"} · Act {current.act}{data.demo ? " · Demo" : ""}</span>
       <button class="eject osd" onclick={onExit}>Eject</button>
     </div>
   </header>

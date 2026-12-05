@@ -7,6 +7,7 @@
   import { ingest, type IngestError } from "./lib/ingest/client";
   import type { Done, Found } from "./lib/ingest/types";
   import { buildStory, mergeSearches, type Scope } from "./lib/story/slides";
+  import { demoFiles } from "./lib/demo/sample";
 
   type Phase = "home" | "loading" | "ready" | "story" | "share";
 
@@ -19,6 +20,8 @@
   let scope = $state<Scope>("all");
   let withSearch = $state(false);
   let thumbs = $state(false);
+  /** True while the synthetic demo tape is loaded instead of a real export. */
+  let demo = $state(false);
 
   let count = $state(0);
   let label = $state("");
@@ -32,7 +35,13 @@
     READ: "The file couldn't be read. If it's a split archive, drop all the parts together.",
   };
 
-  async function onFiles(files: File[]) {
+  function onDemo() {
+    onFiles(demoFiles(), true);
+  }
+
+  async function onFiles(files: File[], isDemo = false) {
+    demo = isDemo;
+    if (isDemo) { thumbs = false; withSearch = true; }
     error = null;
     phase = "loading";
     count = 0; label = ""; parse = null; found = [];
@@ -59,17 +68,17 @@
     if (!report) return null;
     const search = withSearch ? (scope === "all" ? mergeSearches(data.searches) : data.searches[scope] ?? null) : null;
     const years = a.years.map((y) => ({ year: y, plays: a.perYear[y].totals.videos }));
-    return buildStory(scope, report, search, years, thumbs);
+    return buildStory(scope, report, search, years, thumbs && !demo, demo);
   });
 </script>
 
 <main class="stage">
   {#if phase === "home"}
-    <Home {onFiles} {error} />
+    <Home onFiles={(f) => onFiles(f)} {onDemo} {error} />
   {:else if phase === "loading"}
     <Loading {count} {label} {parse} {found} />
   {:else if phase === "ready" && data}
-    <Ready {data} bind:scope bind:withSearch bind:thumbs {timeZone} onPlay={() => (phase = "story")} onEject={() => { data = null; phase = "home"; }} />
+    <Ready {data} {demo} bind:scope bind:withSearch bind:thumbs {timeZone} onPlay={() => (phase = "story")} onEject={() => { data = null; phase = "home"; }} />
   {:else if phase === "story" && story}
     <Story slides={story.slides} data={story.data} {timeZone} onShare={() => (phase = "share")} onExit={() => (phase = "ready")} />
   {:else if phase === "share" && story}

@@ -5,9 +5,9 @@
   import { num, makeFmt } from "../format";
 
   let {
-    data, scope = $bindable(), withSearch = $bindable(), thumbs = $bindable(), timeZone, onPlay, onEject,
+    data, demo = false, scope = $bindable(), withSearch = $bindable(), thumbs = $bindable(), timeZone, onPlay, onEject,
   }: {
-    data: Done; scope: Scope; withSearch: boolean; thumbs: boolean; timeZone: string;
+    data: Done; demo?: boolean; scope: Scope; withSearch: boolean; thumbs: boolean; timeZone: string;
     onPlay: () => void; onEject: () => void;
   } = $props();
 
@@ -25,7 +25,7 @@
 
   <div class="head">
     <div>
-      <p class="osd dim">Tape ready</p>
+      <p class="osd dim">{demo ? "Demo tape ready" : "Tape ready"}</p>
       <h1 id="ready-title" class="brand">{num(data.analysis.all.totals.videos)}<br />plays</h1>
       <p class="range">{fmt.date(data.analysis.all.start)} to {fmt.date(data.analysis.all.end)}</p>
     </div>
@@ -55,11 +55,12 @@
       <p class="note lab hand">Your file covers {fmt.day(report.start)} to {fmt.day(report.end)} of {scope}. The story counts only those days.</p>
     {/if}
 
+    {#if demo}<p class="demo-note">A made-up viewer with invented creators, so you can see how it works. Drop your own export to get yours.</p>{/if}
     <div class="opts">
-      <label class="toggle">
+      {#if !demo}<label class="toggle">
         <input type="checkbox" bind:checked={thumbs} />
         <span>Show pictures<small>Video thumbnails load from YouTube's image server; creator pictures come through our small image relay, which only receives channel IDs. Your history never leaves this device.</small></span>
-      </label>
+      </label>{/if}
       {#if searchCount}
         <label class="toggle">
           <input type="checkbox" bind:checked={withSearch} />
@@ -119,4 +120,5 @@
     font-family: var(--f-brand); font-style: italic; font-weight: 900; font-stretch: 120%; font-size: 24px; letter-spacing: -0.02em;
   }
   .fine { font-size: 13px; opacity: 0.85; }
+  .demo-note { background: var(--sticker); color: var(--case); padding: 10px 12px; font-size: 15px; font-weight: 700; line-height: 1.35; border-radius: 4px; }
 </style>
