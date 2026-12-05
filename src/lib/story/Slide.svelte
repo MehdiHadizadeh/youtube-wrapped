@@ -67,20 +67,27 @@
     {@const sf = r.shortsFeed}
     <p class="hand lead">And then there was the scroll</p>
     <p class="brand hero" style="--n:{num(sf.plays).length}" use:countUp={{ to: sf.plays }}>{num(sf.plays)}</p>
-    <p class="body-lg">plays look like Shorts, {pct(sf.plays / Math.max(1, r.totals.videos))} of everything. We keep them out of your sittings and top creators, so a feed can't pick your favourites.</p>
-    {#if sf.longest}
-      <div class="lab tilt-l">
-        <p class="cap mute">Longest scroll</p>
-        <p class="brand mid">{num(sf.longest.count)} <span class="unit-md">in a row</span></p>
-        <p class="cap">{fmt.date(sf.longest.start)}, {fmt.time(sf.longest.start)} to {fmt.time(sf.longest.end)}</p>
-      </div>
-    {/if}
+    <p class="body-lg">plays were Shorts, {pct(sf.plays / Math.max(1, r.totals.videos))} of everything. {num(sf.certain)} for sure, the rest from how fast you swiped.</p>
+    <div class="row">
+      {#if sf.longest}
+        <div class="lab tilt-l">
+          <p class="cap mute">Longest scroll</p>
+          <p class="brand mid">{num(sf.longest.count)} <span class="unit-md">in a row</span></p>
+          <p class="cap">{fmt.date(sf.longest.start)}</p>
+        </div>
+      {/if}
+      {#if sf.top.length}
+        <ol class="mini" aria-label="Your top Shorts creators">
+          {#each sf.top as c}<li><Avatar url={c.url ?? c.key} name={c.name} size={30} on={data.thumbs} /><span dir="auto">{c.name}</span></li>{/each}
+        </ol>
+      {/if}
+    </div>
 
   {:else if slide.kind === "first" && r.firstPlay}
     {@const f = r.firstPlay}
     <p class="hand lead">{all ? "The first tape in your file" : `Your first play of ${data.label}`}</p>
     <p class="brand mid-xl">{fmt.date(f.t)}, {fmt.time(f.t)}</p>
-    <Thumb id={f.id} alt="" on={data.thumbs} tilt={-1.5} />
+    <Thumb id={f.id} alt="" on={data.thumbs} tilt={-1.5} title={f.title} channel={f.channel ?? ""} />
     <div class="lab tilt-r wide">
       <p class="hand title" dir="auto">{f.title}</p>
       {#if f.channel}<p class="cap mute" dir="auto">{f.channel}</p>{/if}
@@ -110,12 +117,12 @@
     <p class="body-lg">{fmt.date(s.start)}, {fmt.time(s.start)} to {fmt.time(s.end)}, never more than 30 minutes between plays.</p>
     <div class="pair">
       <div class="pair-item">
-        <Thumb id={vid(s.first.url)} alt="" on={data.thumbs} tilt={-2} />
+        <Thumb id={vid(s.first.url)} alt="" on={data.thumbs} tilt={-2} title={s.first.title} />
         <p class="cap">Started with</p>
         <p class="clip" dir="auto">{s.first.title}</p>
       </div>
       <div class="pair-item">
-        <Thumb id={vid(s.last.url)} alt="" on={data.thumbs} tilt={1.5} />
+        <Thumb id={vid(s.last.url)} alt="" on={data.thumbs} tilt={1.5} title={s.last.title} />
         <p class="cap">Ended on</p>
         <p class="clip" dir="auto">{s.last.title}</p>
       </div>
@@ -163,23 +170,29 @@
         <div class="stk sticker tilt-r" style="background:var(--label);color:var(--case)"><span class="s-sm">Seen</span><b class="s-lg">{a.top[0].count}×</b><span class="s-sm">same ad</span></div>
       {/if}
     </div>
-    {#if a.top[0] && data.thumbs && vid(a.top[0].url)}
-      <div class="ad-tv"><Thumb id={vid(a.top[0].url)} alt="" on={true} tilt={-2} /><p class="cap">The one you saw {a.top[0].count} times</p></div>
+    {#if a.top[0]}
+      <div class="ad-tv"><Thumb id={vid(a.top[0].url)} alt="" on={data.thumbs} tilt={-2} title={a.top[0].title.replace(/^\S+\s/, "")} channel="Ad" /><p class="cap">The one you saw {a.top[0].count} times</p></div>
     {/if}
 
   {:else if slide.kind === "shelf"}
-    <h2 class="brand big">Most<br />rented</h2>
+    <h2 class="brand big">Your top<br />five</h2>
     <ol class="shelf">
-      {#each r.topChannels.slice(0, 5) as c, i}
-        <li class="spine" class:one={i === 0} style="--d:{(4 - i) * 90}ms">
-          <span class="rank brand">{i + 1}</span>
-          <span class="face"><Avatar url={c.url ?? c.key} name={c.name} size={i === 0 ? 52 : 36} on={data.thumbs} /></span>
-          <span class="name hand" dir="auto">{c.name}</span>
+      <li class="spine one sealed" style="--d:360ms">
+        <span class="rank brand">1</span>
+        <span class="face"><span class="mystery" aria-hidden="true">?</span></span>
+        <span class="name">Revealed next</span>
+        <span class="plays brand"></span>
+      </li>
+      {#each r.topChannels.slice(1, 5) as c, k}
+        <li class="spine" style="--d:{(3 - k) * 90}ms">
+          <span class="rank brand">{k + 2}</span>
+          <span class="face"><Avatar url={c.url ?? c.key} name={c.name} size={36} on={data.thumbs} /></span>
+          <span class="name" dir="auto">{c.name}</span>
           <span class="plays brand">{num(c.count)}</span>
         </li>
       {/each}
     </ol>
-    <p class="note foot">Videos per creator, {data.label}. Shorts not counted.</p>
+    <p class="note foot">Videos per creator, {data.label}. Shorts are counted on their own slide.</p>
 
   {:else if slide.kind === "topone" && top}
     <p class="hand lead">Number one on your shelf</p>
@@ -197,7 +210,7 @@
     {@const v = r.rewatched[0]}
     <p class="hand lead">On repeat</p>
     <div class="repeat">
-      <Thumb id={v.id} alt="" on={data.thumbs} tilt={-2} />
+      <Thumb id={v.id} alt="" on={data.thumbs} tilt={-2} title={v.title} channel={v.channel ?? ""} />
       <div class="stk sticker count" style="background:var(--sticker);color:var(--case)"><b class="s-lg">{v.count}×</b></div>
     </div>
     <div class="lab tilt-r wide"><p class="hand title big-title" dir="auto">{v.title}</p>{#if v.channel}<p class="cap mute" dir="auto">{v.channel}</p>{/if}</div>
@@ -237,23 +250,15 @@
   {:else if slide.kind === "verdict"}
     <p class="osd kick">Genre</p>
     <h2 class="brand big verdict">{data.archetype.name}</h2>
+    <p class="body-lg quote" dir="auto">{data.archetype.line}</p>
     <div class="labels">
-      {#each data.archetype.facts as f, i}
+      {#each data.archetype.facts.filter((f) => f !== data.archetype.line) as f, i}
         <div class="lab {i % 2 ? 'tilt-r indent' : 'tilt-l'}"><p class="hand title">{f}</p></div>
       {/each}
     </div>
     <button class="rule" aria-expanded={showRule} onclick={() => (showRule = !showRule)}>{showRule ? "Hide the rule" : "How we decided"}</button>
     {#if showRule}<p class="rulebox" role="note">{data.archetype.rule}</p>{/if}
 
-  {:else if slide.kind === "outro"}
-    <p class="osd kick">End of tape</p>
-    <h2 class="brand big">Be kind,<br />rewind.</h2>
-    <p class="body-lg">Make the tape-case card for {data.label}. You choose what it shows before anything is saved.</p>
-    <div class="actions">
-      <button class="primary" onclick={onShare}>Make my card</button>
-      <button class="secondary" onclick={onReplay}>Watch again</button>
-      <button class="secondary" onclick={onYears}>Pick another tape</button>
-    </div>
   {/if}
 </div>
 
@@ -334,8 +339,10 @@
   .spine.one { height: 86px; }
   .rank { height: 100%; display: grid; place-items: center; background: var(--label); color: var(--case); font-size: 24px; }
   .one .rank { background: var(--signal); color: var(--paper); font-size: 32px; }
-  .name { background: var(--paper); color: var(--case); margin: 0 10px; padding: 4px 8px; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .one .name { font-size: 28px; }
+  .name { background: var(--paper); color: var(--case); margin: 0 10px; padding: 6px 10px; font-weight: 800; font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .one .name { font-size: 22px; }
+  .sealed .name { background: repeating-linear-gradient(-45deg, var(--paper) 0 10px, #e6e6dc 10px 20px); font-style: italic; }
+  .mystery { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--sticker); color: var(--case); font-family: var(--f-sticker); font-size: 26px; box-shadow: 0 0 0 3px var(--paper); }
   .plays { font-size: 18px; }
   @media (prefers-reduced-motion: no-preference) {
     .spine { animation: slide-in 0.5s var(--ease-out) both; animation-delay: var(--d); }
@@ -348,9 +355,13 @@
   .labels { display: grid; gap: 10px; }
   .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .kv-n { font-size: 22px; flex: none; }
-  .title { font-size: 22px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .big-title { font-size: 24px; }
+  .title { font-family: var(--f-body); font-weight: 800; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .big-title { font-size: 21px; }
   .verdict { color: var(--sticker); }
+  .quote { color: var(--paper); }
+  .mini { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; min-width: 0; }
+  .mini li { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; min-width: 0; }
+  .mini span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rule { align-self: flex-start; background: none; border: 1.5px solid currentColor; border-radius: 6px; padding: 10px 14px; font-size: 15px; font-weight: 700; margin-top: 6px; min-height: 44px; }
   .actions { display: grid; gap: 10px; margin-top: 12px; }
   .actions button { min-height: 56px; border-radius: 10px; border: 0; font-size: 17px; font-weight: 800; }

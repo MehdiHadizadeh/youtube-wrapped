@@ -4,7 +4,7 @@ import { archetypeOf } from "../core/extras.js";
 export type Field = "signal" | "label" | "sticker" | "case";
 export type SlideKind =
   | "year" | "grid" | "first" | "hour" | "binge" | "shorts" | "months" | "years" | "ads"
-  | "shelf" | "topone" | "rewatch" | "discover" | "loyal" | "search" | "verdict" | "outro";
+  | "shelf" | "topone" | "rewatch" | "discover" | "loyal" | "search" | "verdict";
 export type Slide = { kind: SlideKind; field: Field; act: number };
 export type Scope = number | "all";
 
@@ -13,7 +13,7 @@ export type StoryData = {
   /** "2026" or "all time", for labels. */
   label: string;
   report: Report;
-  archetype: { id: string; name: string; rule: string; facts: string[] };
+  archetype: { id: string; name: string; rule: string; line: string; facts: string[] };
   search: SearchYear | null;
   /** Plays per year, for the all-time story. */
   years: { year: number; plays: number }[];
@@ -49,15 +49,15 @@ export function buildStory(
   push("binge", "label", 2, (r.sessions.longest?.count ?? 0) >= 6);
   push("shorts", "label", 2, r.shortsFeed.plays >= 30);
   push("ads", "case", 2, r.ads.count >= 10);
-  // Act 3, people: build up (newcomers, old flames), reveal number one, then the full shelf.
+  // Act 3, people: newcomers, then the shelf from 5 to 2 with number one held back, then the reveal.
   push("discover", "sticker", 3, !all && r.totals.newChannels >= 5 && r.discoveries.length >= 3);
   push("loyal", "sticker", 3, all && r.loyal.length >= 1);
-  push("topone", "sticker", 3, r.topChannels.length >= 1 && live >= 10);
   push("shelf", "sticker", 3, r.topChannels.length >= 3);
+  push("topone", "sticker", 3, r.topChannels.length >= 1 && live >= 10);
   push("rewatch", "sticker", 3, (r.rewatched[0]?.count ?? 0) >= 2);
   push("search", "signal", 3, !!search && search.count >= 5);
+  // The verdict is the last slide; the story then lands on the card page.
   push("verdict", "case", 4);
-  push("outro", "case", 4);
 
   return {
     data: {
