@@ -162,10 +162,10 @@ function topOf(map, n) {
  * plays are never Shorts. Steps:
  *  1. Runs: chains of plays with gaps of at most 3 minutes (Shorts can now run 3 minutes).
  *  2. A run looks like a feed when it is long and fast: 4+ plays with a median gap of at
- *     most 70 s, or 3+ plays with a median gap of at most 45 s.
+ *     most 100 s, or 3+ plays with a median gap of at most 45 s.
  *  3. Channel propensity: the share of a channel's plays (5+) that are certain or in a feed
  *     run. Fast runs from channels you also watch long-form are home-feed previews or
- *     playlist skipping, so a channel needs half its plays in feed runs; lone plays from
+ *     playlist skipping, so a channel needs a fifth of its plays in feed runs; lone plays from
  *     channels that almost only make Shorts are Shorts.
  *  4. Nothing before Shorts launched (14 Sep 2020) is a likely Short.
  */
@@ -186,7 +186,7 @@ function markShorts(videos) {
     if (run.length >= 3) {
       const gaps = run.slice(1).map((v, k) => (v.t - run[k].t) / 1000);
       const med = median(gaps);
-      if ((run.length >= 4 && med <= 70) || (run.length >= 3 && med <= 45)) for (const v of run) { inFeed.add(v); feedMedian.set(v, med); }
+      if ((run.length >= 4 && med <= 100) || (run.length >= 3 && med <= 45)) for (const v of run) { inFeed.add(v); feedMedian.set(v, med); }
     }
     runStart = i;
   }
@@ -212,7 +212,7 @@ function markShorts(videos) {
       const p = prop(v);
       let isShort = false;
       if (v.t < SHORTS_START) isShort = false;
-      else if (inFeed.has(v)) isShort = p === null ? feedMedian.get(v) <= 45 : p >= 0.5;
+      else if (inFeed.has(v)) isShort = p === null ? feedMedian.get(v) <= 45 : p >= 0.2 || feedMedian.get(v) <= 45;
       else if (p !== null && p >= 0.8) {
         const next = vids[i + 1];
         isShort = !!next && next.t - v.t <= 240 * 1000;

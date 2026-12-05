@@ -150,11 +150,6 @@
         </fieldset>
       {/if}
 
-      <label class="private">
-        <span>Hide creator names<small>For a card that keeps your shelf to yourself</small></span>
-        <input type="checkbox" role="switch" checked={!opts.names} onchange={(e) => (opts.names = !e.currentTarget.checked)} />
-      </label>
-
       <div class="actions">
         {#if canShareFiles}<button class="primary" onclick={share} disabled={!ready}>Share card</button>{/if}
         <button class={canShareFiles ? "secondary" : "primary"} onclick={save} disabled={!ready}>Save image</button>
