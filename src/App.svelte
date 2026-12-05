@@ -41,8 +41,12 @@
   const link = new URLSearchParams(location.search);
   let start = $state(0);
   let hold = $state(false);
+  // The link is read once: a later demo play or eject starts from the beginning.
+  let linkUsed = false;
   function applyLink() {
-    if (!demo) return;
+    if (!demo || linkUsed) return;
+    linkUsed = true;
+    if (link.size) history.replaceState(null, "", location.pathname);
     const sc = link.get("scope");
     if (sc === "all") scope = "all";
     else if (sc && data?.analysis.years.includes(+sc)) scope = +sc;
@@ -57,8 +61,13 @@
     onFiles(demoFiles(), true);
   }
 
+  function eject() {
+    data = null; start = 0; hold = false; phase = "home";
+  }
+
   async function onFiles(files: File[], isDemo = false) {
     demo = isDemo;
+    start = 0; hold = false;
     if (isDemo) withSearch = true;
     error = null;
     phase = "loading";
@@ -97,16 +106,16 @@
   {:else if phase === "loading"}
     <Loading {count} {label} {parse} {found} />
   {:else if phase === "ready" && data}
-    <Ready {data} {demo} bind:scope bind:withSearch bind:thumbs {timeZone} onPlay={() => (phase = "story")} onEject={() => { data = null; phase = "home"; }} />
+    <Ready {data} {demo} bind:scope bind:withSearch bind:thumbs {timeZone} onPlay={() => (phase = "story")} onEject={eject} />
   {:else if phase === "story" && story}
-    <Story slides={story.slides} data={story.data} {timeZone} {start} {hold} onShare={(at) => { start = at; phase = "share"; }} onExit={() => { start = 0; phase = "ready"; }} />
+    <Story slides={story.slides} data={story.data} {timeZone} {start} {hold} onShare={(at) => { start = at; phase = "share"; }} onExit={() => { start = 0; hold = false; phase = "ready"; }} onEject={eject} />
   {:else if phase === "share" && story}
     {#key scope}
       <Share data={story.data} {demo} years={data?.analysis.years ?? []} {scope}
         onBack={() => { hold = true; phase = "story"; }}
         onReplay={() => { start = 0; hold = false; phase = "story"; }}
         onScope={(s) => { scope = s; }}
-        onEject={() => { data = null; start = 0; phase = "home"; }} />
+        onEject={eject} />
     {/key}
   {/if}
 </main>
@@ -130,7 +139,7 @@
       border-radius: 28px;
       box-shadow: 0 30px 80px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
     }
-    .stage.story { width: min(100vw - 48px, (min(100dvh - 48px, 960px)) * 9 / 16); height: min(100dvh - 48px, 960px); }
+    .stage.story { overflow: visible; width: min(100vw - 48px, (min(100dvh - 48px, 960px)) * 9 / 16); height: min(100dvh - 48px, 960px); }
   }
   @media (min-width: 700px) and (min-height: 560px) {
     .stage:not(.story) { width: min(640px, 100vw - 64px); }

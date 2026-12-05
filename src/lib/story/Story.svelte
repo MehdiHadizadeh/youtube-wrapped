@@ -2,8 +2,8 @@
   import Slide from "./Slide.svelte";
   import type { Slide as S, StoryData } from "./slides";
 
-  let { slides, data, timeZone, onShare, onExit, start = 0, hold = false }: {
-    slides: S[]; data: StoryData; timeZone: string; onShare: (at: number) => void; onExit: () => void;
+  let { slides, data, timeZone, onShare, onExit, onEject, start = 0, hold = false }: {
+    slides: S[]; data: StoryData; timeZone: string; onShare: (at: number) => void; onExit: () => void; onEject: () => void;
     start?: number; hold?: boolean;
   } = $props();
 
@@ -92,7 +92,7 @@
     </div>
     <div class="osd top">
       <span>{paused ? "Pause" : "Play"} · Act {current.act}{data.demo ? " · Demo" : ""}</span>
-      <button class="eject osd" onclick={onExit}>Eject</button>
+      <button class="eject osd" onclick={onEject}>Eject</button>
     </div>
   </header>
 
@@ -104,8 +104,40 @@
   <p class="vh" aria-live="polite">Slide {i + 1} of {slides.length}</p>
 </section>
 
+<!-- Wide screens get visible controls beside the 9:16 frame; phones tap and swipe. -->
+<div class="deck" aria-hidden="true">
+  <button class="ctl prev" tabindex="-1" onclick={() => go(i - 1)} disabled={i === 0}>
+    <svg width="22" height="22" viewBox="0 0 18 18"><path d="M11 3L5 9l6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+  </button>
+  <div class="side">
+    <button class="ctl" tabindex="-1" onclick={() => go(i + 1)}>
+      <svg width="22" height="22" viewBox="0 0 18 18"><path d="M7 3l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <button class="ctl" tabindex="-1" onclick={() => (paused = !paused)}>
+      {#if paused}<svg width="18" height="18" viewBox="0 0 10 10"><path d="M2.5 1.5l6 3.5-6 3.5z" fill="currentColor" /></svg>
+      {:else}<svg width="18" height="18" viewBox="0 0 10 10"><path d="M2 1.5h2v7H2zM6 1.5h2v7H6z" fill="currentColor" /></svg>{/if}
+    </button>
+    <p class="keys osd"><kbd>←</kbd> <kbd>→</kbd> skip<br /><kbd>Space</kbd> pause<br /><kbd>Esc</kbd> tapes</p>
+  </div>
+</div>
+
 <style>
-  .story { position: absolute; inset: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+  .deck { display: none; }
+  @media (min-width: 1000px) and (min-height: 560px) {
+    /* These sit just outside the stage's edges (the stage is their containing block). */
+    .deck { display: contents; }
+    .ctl {
+      width: 56px; height: 56px; border-radius: 50%; border: 0; display: grid; place-items: center;
+      background: var(--case-2); color: var(--paper); transition: background 0.15s;
+    }
+    .ctl:hover:not(:disabled) { background: #2a2a33; }
+    .ctl:disabled { opacity: 0.35; }
+    .prev { position: absolute; top: 50%; translate: 0 -50%; right: calc(100% + 32px); }
+    .side { position: absolute; top: 50%; translate: 0 -50%; left: calc(100% + 32px); display: grid; gap: 12px; justify-items: start; }
+    .keys { white-space: nowrap; font-size: 11px; line-height: 2.1; color: rgb(247 247 242 / 0.7); margin-top: 8px; }
+    kbd { font: inherit; border: 1px solid rgb(247 247 242 / 0.4); border-radius: 3px; padding: 1px 5px; }
+  }
+  .story { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
   .frame { position: absolute; inset: 0; }
   .chrome { position: absolute; left: 0; right: 0; top: 0; padding: 14px 20px 0; z-index: 4; color: var(--paper); pointer-events: none; }
   .chrome.dark { color: var(--case); }
@@ -115,7 +147,7 @@
   .segs i { background: color-mix(in srgb, currentColor 30%, transparent); }
   .segs b { display: block; height: 100%; background: currentColor; }
   .top { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 12px; }
-  .eject { pointer-events: auto; background: none; border: 1.5px solid currentColor; border-radius: 4px; padding: 4px 8px; font-size: 11px; }
+  .eject { pointer-events: auto; background: none; border: 1.5px solid currentColor; border-radius: 4px; padding: 6px 10px; font-size: 12px; }
 
   /* The rewind sweep: a tracking band races down the screen on every slide change. */
   .sweep { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; }
