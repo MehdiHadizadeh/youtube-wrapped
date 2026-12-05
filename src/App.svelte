@@ -16,6 +16,7 @@
 
   let phase = $state<Phase>("home");
   let error = $state<string | null>(null);
+  let rejected = $state("");
   let data = $state.raw<Done | null>(null);
   let scope = $state<Scope>("all");
   let withSearch = $state(false);
@@ -28,6 +29,7 @@
   let label = $state("");
   let parse = $state<{ done: number; total: number } | null>(null);
   let found = $state<Found[]>([]);
+  let source = $state("");
 
   const MESSAGES: Record<IngestError["code"], string> = {
     NOTHING: "That doesn't look like a Google Takeout export. Drop the .zip Google emailed you, or the watch-history file inside it.",
@@ -72,6 +74,8 @@
     error = null;
     phase = "loading";
     count = 0; label = ""; parse = null; found = [];
+    const mb = files.reduce((a, f) => a + f.size, 0) / 1048576;
+    source = isDemo ? "Demo tape" : `${files.length > 1 ? `${files.length} files` : files[0]?.name ?? ""} · ${mb < 0.1 ? "<0.1" : mb.toFixed(1)} MB`;
     try {
       data = await ingest(files, timeZone, (p) => {
         if (p.stage === "read") { label = p.label; parse = null; }
@@ -85,6 +89,7 @@
       applyLink();
     } catch (e) {
       error = MESSAGES[(e as IngestError).code] ?? MESSAGES.READ;
+      rejected = files.map((f) => f.name).join(", ");
       phase = "home";
     }
   }
@@ -102,9 +107,9 @@
 
 <main class="stage" class:story={phase === "story"}>
   {#if phase === "home"}
-    <Home onFiles={(f) => onFiles(f)} {onDemo} {error} />
+    <Home onFiles={(f) => onFiles(f)} {onDemo} {error} {rejected} />
   {:else if phase === "loading"}
-    <Loading {count} {label} {parse} {found} />
+    <Loading {count} {label} {parse} {found} {source} />
   {:else if phase === "ready" && data}
     <Ready {data} {demo} bind:scope bind:withSearch bind:thumbs {timeZone} onPlay={() => (phase = "story")} onEject={eject} />
   {:else if phase === "story" && story}
