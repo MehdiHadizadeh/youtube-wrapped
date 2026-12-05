@@ -43,11 +43,15 @@
       <span class="osd cta">Insert your Takeout</span>
       <span class="types">The .zip Google emails you with your YouTube history (all parts), or the watch-history .html or .json inside it</span>
     </button>
-    <button class="demo" onclick={onDemo}>
-      <svg width="18" height="18" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
-      Play the demo tape
-    </button>
-    <p class="hint">No export yet? Google Takeout is Google's download-your-data page. <button class="link" onclick={() => (help = true)}>Get your tape in four steps</button>.</p>
+    <!-- The demo is the path for people without an export, so it sits with that question,
+         after the slot, not as a second way to load a file. -->
+    <div class="noexport">
+      <p class="hint"><b>No export yet?</b> Takeout is Google's download-your-data page. <button class="link" onclick={() => (help = true)}>Get yours in four steps</button>, or watch a sample tape first.</p>
+      <button class="demo" onclick={onDemo}>
+        <svg width="16" height="16" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>
+        Play the demo tape
+      </button>
+    </div>
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <input
       bind:this={input}
@@ -101,11 +105,12 @@
   .dragging .mouth { box-shadow: inset 0 0 0 2px var(--sticker); }
   .cta { font-size: 20px; color: var(--sticker); }
   .types { font-size: 14px; font-weight: 600; color: rgb(247 247 242 / 0.85); }
-  .hint { font-size: 15px; line-height: 1.4; }
+  .noexport { display: grid; gap: 10px; border-top: 1.5px dashed rgb(247 247 242 / 0.45); padding-top: 12px; margin-top: 2px; }
+  .hint { font-size: 14px; line-height: 1.4; }
   .demo {
-    display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px;
-    background: none; color: var(--paper); border: 2px solid var(--paper); border-radius: 10px;
-    font-family: var(--f-brand); font-style: italic; font-weight: 900; font-stretch: 115%; font-size: 19px;
+    display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px;
+    background: none; color: var(--paper); border: 2px solid var(--paper); border-radius: 10px; white-space: nowrap;
+    font-family: var(--f-brand); font-style: italic; font-weight: 900; font-stretch: 110%; font-size: 16px;
   }
   .demo:hover { background: rgb(247 247 242 / 0.1); }
   .link { background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; font-weight: 700; }
