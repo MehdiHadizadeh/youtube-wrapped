@@ -78,3 +78,15 @@ test("Shorts scrolling stays out of sittings and rankings, and feeds the daily g
   assert.deepEqual(r.daily.map(([, n]) => n), [30, 4]);
   assert.equal(r.busiestDay.count, 30);
 });
+
+test("fast skipping is not Shorts before Shorts existed, or from a channel you watch long-form", () => {
+  const recs = [];
+  // 2019: a tutorial playlist clicked through seconds apart.
+  for (let i = 0; i < 12; i++) recs.push(watch(`p${i}`, new Date(Date.UTC(2019, 4, 1, 10, 0, i * 8)).toISOString(), "Tutorials"));
+  // 2026: a long-form channel watched normally on 10 days, then skimmed fast once.
+  for (let d = 0; d < 10; d++) recs.push(watch(`k${d}`, new Date(Date.UTC(2026, 1, 1 + d, 20)).toISOString(), "Lectures"));
+  for (let i = 0; i < 5; i++) recs.push(watch(`f${i}`, new Date(Date.UTC(2026, 2, 1, 9, 0, i * 6)).toISOString(), "Lectures"));
+  const a = analyze(recs, { timeZone: "UTC" });
+  assert.equal(a.perYear[2019].shortsFeed.plays, 0);
+  assert.equal(a.perYear[2026].shortsFeed.plays, 0);
+});
