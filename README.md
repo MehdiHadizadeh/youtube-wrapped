@@ -67,7 +67,7 @@ Every number is a count from your own file. Takeout lists what you opened and wh
 4. **Neighbours:** a play of at most three minutes right next to a Short is a Short too.
 5. Nothing before Shorts launched (14 September 2020) counts.
 
-Checked against roughly 2,900 plays whose type YouTube itself reported for each video, these rules found 96% of the real Shorts, and 93% of what they called a Short was one.
+Checked against about 5,400 plays whose type YouTube itself reported for each video, these rules found 95% of the real Shorts, and 91% of what they called a Short was one. The yearly Shorts share came out within two points of the real one.
 
 ## Development
 

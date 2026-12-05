@@ -170,7 +170,7 @@ function topOf(map, n) {
  *  4. Nothing before Shorts launched (14 Sep 2020) is a likely Short.
  *  5. A play right next to a Short (at most 3 minutes away) that itself lasted at most
  *     3 minutes is a Short too: scrolls start and end with plays a run can't see.
- * Checked against 2,900 plays whose type YouTube itself reported: precision 0.93, recall 0.96.
+ * Checked against 5,400 plays whose type YouTube itself reported: precision 0.91, recall 0.95.
  */
 export const RUN_GAP = 180 * 1000;
 export const SHORTS_START = Date.UTC(2020, 8, 14);
