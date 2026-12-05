@@ -1,7 +1,7 @@
 <script lang="ts">
   import Cassette from "./Cassette.svelte";
   import GetTape from "./GetTape.svelte";
-  let { onFiles, error = null }: { onFiles: (files: File[]) => void; error?: string | null } = $props();
+  let { onFiles, onDemo, error = null }: { onFiles: (files: File[]) => void; onDemo: () => void; error?: string | null } = $props();
   let input: HTMLInputElement;
   let dragging = $state(false);
   let help = $state(false);
@@ -43,7 +43,7 @@
       <span class="osd cta">Insert your Takeout</span>
       <span class="types">.zip (all parts) · watch-history .html or .json</span>
     </button>
-    <p class="hint">Don't have it yet? <button class="link" onclick={() => (help = true)}>Get your tape in four steps</button>.</p>
+    <p class="hint">Don't have it yet? <button class="link" onclick={() => (help = true)}>Get your tape</button> or <button class="link" onclick={onDemo}>play a demo tape</button>.</p>
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <input
       bind:this={input}

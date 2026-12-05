@@ -19,6 +19,8 @@ export type StoryData = {
   years: { year: number; plays: number }[];
   /** Whether the viewer chose to load video thumbnails from YouTube. */
   thumbs: boolean;
+  /** Built from the synthetic demo tape, not a real export. */
+  demo: boolean;
 };
 
 export function buildStory(
@@ -27,6 +29,7 @@ export function buildStory(
   search: SearchYear | null,
   years: { year: number; plays: number }[],
   thumbs: boolean,
+  demo = false,
 ): { data: StoryData; slides: Slide[] } {
   const r = report;
   const all = scope === "all";
@@ -59,7 +62,7 @@ export function buildStory(
   return {
     data: {
       scope, label: all ? "all time" : String(scope), report: r,
-      archetype: archetypeOf(r) as StoryData["archetype"], search, years, thumbs,
+      archetype: archetypeOf(r) as StoryData["archetype"], search, years, thumbs, demo,
     },
     slides: out,
   };
