@@ -155,16 +155,68 @@ function topOf(map, n) {
   return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
-/** Marks watches that sit in a run of rapid-fire views, or carry a #shorts tag. */
+/**
+ * Shorts detection, all on the device (Takeout never says which plays were Shorts).
+ * Each play gets `short` (true/false) and `shortTier`: "certain" for a /shorts/ link or
+ * a #shorts tag, "likely" when the plays around it look like a feed scroll. YouTube Music
+ * plays are never Shorts. Steps:
+ *  1. Runs: chains of plays with gaps of at most 3 minutes (Shorts can now run 3 minutes).
+ *  2. A run looks like a feed when it is long and fast: 4+ plays with a median gap of at
+ *     most 70 s, or 3+ plays with a median gap of at most 45 s.
+ *  3. Channel propensity: the share of a channel's plays (5+) that are certain or in a feed
+ *     run. Feed runs from channels that rarely make Shorts are playlist skipping, not Shorts;
+ *     lone plays from channels that almost only make Shorts are Shorts.
+ */
+export const RUN_GAP = 180 * 1000;
+
 function markShorts(videos) {
+  const vids = videos.filter((v) => !v.music);
+  for (const v of vids) if (v.tagged || /\/shorts\//.test(v.url)) { v.short = true; v.shortTier = "certain"; }
+
+  // Steps 1 and 2: feed-like runs.
+  const inFeed = new Set();
+  const feedMedian = new Map();
   let runStart = 0;
-  for (let i = 1; i <= videos.length; i++) {
-    const closes = i === videos.length || videos[i].t - videos[i - 1].t > SHORTS_GAP;
-    if (!closes) continue;
-    if (i - runStart >= SHORTS_RUN) for (let k = runStart; k < i; k++) videos[k].short = true;
+  for (let i = 1; i <= vids.length; i++) {
+    if (i < vids.length && vids[i].t - vids[i - 1].t <= RUN_GAP) continue;
+    const run = vids.slice(runStart, i);
+    if (run.length >= 3) {
+      const gaps = run.slice(1).map((v, k) => (v.t - run[k].t) / 1000);
+      const med = median(gaps);
+      if ((run.length >= 4 && med <= 70) || (run.length >= 3 && med <= 45)) for (const v of run) { inFeed.add(v); feedMedian.set(v, med); }
+    }
     runStart = i;
   }
-  for (const v of videos) if (!v.short && (v.tagged || /\/shorts\//.test(v.url))) v.short = true;
+
+  // Step 3: channel propensity, twice so the first pass's labels inform the second.
+  for (let pass = 0; pass < 2; pass++) {
+    const stats = new Map();
+    for (const v of vids) {
+      const key = v.channel?.key;
+      if (!key) continue;
+      const s = stats.get(key) ?? { plays: 0, shorts: 0 };
+      s.plays++;
+      if (v.shortTier === "certain" || inFeed.has(v) || v.short) s.shorts++;
+      stats.set(key, s);
+    }
+    const prop = (v) => {
+      const s = v.channel ? stats.get(v.channel.key) : null;
+      return s && s.plays >= 5 ? s.shorts / s.plays : null;
+    };
+    for (let i = 0; i < vids.length; i++) {
+      const v = vids[i];
+      if (v.shortTier === "certain") continue;
+      const p = prop(v);
+      let isShort = false;
+      if (inFeed.has(v)) isShort = p === null ? feedMedian.get(v) <= 45 : p >= 0.2 || feedMedian.get(v) <= 45;
+      else if (p !== null && p >= 0.8) {
+        const next = vids[i + 1];
+        isShort = !!next && next.t - v.t <= 240 * 1000;
+      }
+      v.short = isShort;
+      v.shortTier = isShort ? "likely" : undefined;
+    }
+  }
 }
 
 function buildSessions(videos) {
@@ -218,7 +270,7 @@ export function analyze(records, { timeZone, calendar = "gregory" } = {}) {
   const videos = items.filter((i) => i.kind === "video");
   markShorts(videos);
   // Sittings count regular videos only: a Shorts feed would turn any scroll into a "binge".
-  const sessions = buildSessions(videos.filter((v) => !v.short));
+  const sessions = buildSessions(videos.filter((v) => !v.short && !v.music));
   const shortRuns = buildSessions(videos.filter((v) => v.short));
 
   const channels = new Map();
@@ -296,7 +348,9 @@ function buildReport(items, ctx) {
   }
 
   const heat = Array.from({ length: 7 }, () => new Array(24).fill(0));
-  for (const v of videos) heat[v.local.weekday][v.local.hour]++;
+  // Time-of-day stats use chosen videos only, so one Shorts scroll cannot become your "peak hour".
+  const chosen = videos.filter((v) => !v.short && !v.music);
+  for (const v of chosen) heat[v.local.weekday][v.local.hour]++;
 
   // Rhythm: per viewing day, the first and last watch, summarised by month (year view) or year.
   const days = new Map();
@@ -323,7 +377,7 @@ function buildReport(items, ctx) {
   const rhythm = [...rhythmBuckets.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([bucket, b]) => ({ bucket, days: b.firsts.length, first: median(b.firsts), last: median(b.lasts) }));
-  const night = videos.filter((v) => v.local.hour < DAY_START_HOUR).length;
+  const night = chosen.filter((v) => v.local.hour < DAY_START_HOUR).length;
   // Viewing days whose last video started at 02:00 or later.
   let lateNights = 0;
   for (const d of days.values()) if (d.last >= (26 - DAY_START_HOUR) * 60) lateNights++;
@@ -350,7 +404,7 @@ function buildReport(items, ctx) {
     if (!peak || heat[d][h] > peak.count) peak = { weekday: d, hour: h, count: heat[d][h] };
   }
   const weekdays = heat.map((row) => row.reduce((a, b) => a + b, 0));
-  const evening = videos.filter((v) => v.local.hour >= 22 || v.local.hour < DAY_START_HOUR).length;
+  const evening = chosen.filter((v) => v.local.hour >= 22 || v.local.hour < DAY_START_HOUR).length;
 
   const inPeriod = (t) => t >= start && t <= end;
   const periodSessions = ctx.sessions.filter((s) => inPeriod(s.start));
@@ -424,13 +478,18 @@ function buildReport(items, ctx) {
     volume,
     heat,
     rhythm,
-    night: { count: night, share: videos.length ? night / videos.length : 0, lateNights, latest, evening: videos.length ? evening / videos.length : 0 },
+    night: { count: night, share: chosen.length ? night / chosen.length : 0, lateNights, latest, evening: chosen.length ? evening / chosen.length : 0 },
     streak,
     peak,
     weekdays,
     daily,
     busiestDay,
-    shortsFeed: { plays: videos.filter((v) => v.short).length, longest: scroll && summariseSession(scroll) },
+    shortsFeed: {
+      plays: videos.filter((v) => v.short).length,
+      certain: videos.filter((v) => v.shortTier === "certain").length,
+      top: topOf(countBy(live.filter((v) => v.short), (v) => v.channel?.key), 3).map(([key, count]) => ({ ...channels.get(key), count })),
+      longest: scroll && summariseSession(scroll),
+    },
     sessions: { count: periodSessions.length, binges, longest: longest && summariseSession(longest) },
     scripts: { total: scripts, buckets: [...scriptBuckets.values()].sort((a, b) => a.bucket - b.bucket) },
     ads: { count: ads.length, per100: live.length ? (ads.length / live.length) * 100 : 0, top: topAds },

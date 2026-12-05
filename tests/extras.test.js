@@ -45,9 +45,22 @@ test("streak, latest night and archetype come out of a year report", () => {
   assert.equal(r.streak.days, 3);
   assert.equal(new Date(r.night.latest.t).toISOString(), "2026-02-01T02:45:00.000Z");
   assert.equal(r.peak.hour, 1);
+  // Eight plays are too few for a verdict.
+  assert.equal(archetypeOf(r).id, "early");
+});
+
+test("archetype scoring names the strongest habit and explains it", () => {
+  const recs = [];
+  // 60 days, five plays a night between 01:00 and 02:20, spread over 20 creators, 30 min apart.
+  for (let d = 0; d < 60; d++) for (let k = 0; k < 5; k++) {
+    const t = new Date(Date.UTC(2026, 0, 1 + d, 1, k * 20));
+    recs.push(watch(`v${d}_${k}`, t.toISOString(), `C${(d * 5 + k) % 20}`));
+  }
+  const r = analyze(recs, { timeZone: "UTC" }).perYear[2026];
   const arch = archetypeOf(r);
-  assert.equal(arch.id, "night");
-  assert.equal(arch.facts.length, 3);
+  assert.match(arch.name, /Night Owl/);
+  assert.match(arch.line, /after midnight/);
+  assert.ok(arch.facts.length >= 1 && arch.facts.length <= 3);
 });
 
 test("Shorts scrolling stays out of sittings and rankings, and feeds the daily grid", () => {

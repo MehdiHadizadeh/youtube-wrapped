@@ -41,7 +41,7 @@ export type Report = {
   weekdays: number[];
   daily: [number, number][];
   busiestDay: { key: number; count: number } | null;
-  shortsFeed: { plays: number; longest: { start: number; end: number; count: number } | null };
+  shortsFeed: { plays: number; certain: number; top: Channel[]; longest: { start: number; end: number; count: number } | null };
   sessions: { count: number; binges: number; longest: { start: number; end: number; count: number; first: { title: string; url: string }; last: { title: string; url: string } } | null };
   discoveries: Channel[];
   ghosts: Channel[];
