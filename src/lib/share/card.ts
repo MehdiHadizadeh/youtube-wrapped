@@ -18,7 +18,7 @@ export type CardStyle = "top5" | "case" | "receipt" | "screen" | "wide";
 export type Swatch = "signal" | "label" | "sticker" | "case" | "paper";
 
 export const STYLES: { id: CardStyle; name: string; w: number; h: number }[] = [
-  { id: "top5", name: "Top five", w: 1080, h: 1920 },
+  { id: "top5", name: "Top creators", w: 1080, h: 1920 },
   { id: "case", name: "Tape case", w: 1080, h: 1920 },
   { id: "receipt", name: "Rental receipt", w: 1080, h: 1920 },
   { id: "screen", name: "VCR screen", w: 1080, h: 1920 },
@@ -529,66 +529,58 @@ function drawTop5(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
   const M = 90, R = W - M;
   ctx.fillStyle = sw.field; ctx.fillRect(0, 0, W, H);
   if (sw.field !== C.paper) scanlines(ctx, 0, 0, W, H, sw.ink === C.paper ? 0.045 : 0.03);
+  const logo = (i: number) => (o.pictures ? pics.logos[i] ?? null : null);
+  const hide = (x: number, y: number, w: number, hh: number, color: string) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, hh); };
+  const soft = sw.ink === C.paper ? "rgba(247,247,242,0.18)" : "rgba(12,12,16,0.16)";
 
   ctx.fillStyle = sw.ink;
-  plain(ctx, `400 34px ${OSD}`, 2); ctx.fillText("YOUTUBE WRAPPED", M, 130);
-  ctx.textAlign = "right"; ctx.fillText(f.label, R, 130); ctx.textAlign = "left";
-  fit(ctx, "My top five", R - M, 150, (s) => brand(ctx, s)); ctx.fillText("My top five", M, 290);
+  plain(ctx, `400 32px ${OSD}`, 2); ctx.fillText("YOUTUBE WRAPPED", M, 128);
+  ctx.textAlign = "right"; ctx.fillText(f.label, R, 128); ctx.textAlign = "left";
+  fit(ctx, "My top creators", R - M, 128, (s) => brand(ctx, s)); ctx.fillText("My top creators", M, 262);
 
+  // Number one gets the stage: a big picture, the rank on a sticker, the name underneath.
   const one = f.top[0];
-  const logo = (i: number) => (o.pictures ? pics.logos[i] ?? null : null);
-  // With names hidden, each name becomes a redaction bar and the pictures go too.
-  const redact = (x: number, yy: number, w: number, hgt: number, color: string) => {
-    ctx.fillStyle = color; ctx.fillRect(x, yy, w, hgt);
-  };
-  let y = 370;
-  // Number one: the same spine as the rest, taller, with its rank in the gold slot.
   if (one) {
-    const bh = 340, rw = 150, d1 = 220;
-    ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(M + 8, y + 10, R - M, bh);
-    ctx.fillStyle = C.case; ctx.fillRect(M, y, R - M, bh);
-    ctx.fillStyle = sw.field === C.sticker ? C.paper : C.sticker; ctx.fillRect(M, y, rw, bh);
-    ctx.fillStyle = C.case; ctx.textAlign = "center"; brand(ctx, 170); ctx.fillText("1", M + rw / 2 - 6, y + bh / 2 + 60); ctx.textAlign = "left";
-    const cx = M + rw + 30 + d1 / 2, cy = y + bh / 2;
+    const d1 = 430, cx = W / 2, cy = 560;
     if (o.names) logoDisc(ctx, logo(0), one.name, cx, cy, d1, C.paper);
-    else sticker(ctx, cx, cy, d1 / 2, C.paper, C.case, [["?", d1 * 0.45]], 0);
-    const tx = cx + d1 / 2 + 36, tw = R - 30 - tx;
-    let ty = y + 92;
-    ctx.fillStyle = C.sticker; plain(ctx, `400 26px ${OSD}`, 2); ctx.fillText("NUMBER ONE", tx, ty);
+    else sticker(ctx, cx, cy, d1 / 2, C.paper, C.case, [["?", d1 * 0.42]], 0);
+    sticker(ctx, cx - d1 / 2 + 40, cy - d1 / 2 + 50, 70, sw.accent2 === sw.field ? C.sticker : sw.accent2, C.case, [["1", 84]], -8);
+    ctx.textAlign = "center";
     if (o.names) {
-      ctx.fillStyle = C.paper;
-      const g = genreLines(ctx, one.name, tw, 64);
+      ctx.fillStyle = sw.ink;
+      const g = genreLines(ctx, one.name, R - M, 92);
       brand(ctx, g.size);
-      for (const l of g.lines) { ty += g.size * 1.02; ctx.fillText(l, tx, ty); }
-    } else { redact(tx, ty + 20, tw * 0.8, 56, "#3a3a44"); ty += 76; }
-    ctx.fillStyle = C.sticker; plain(ctx, `700 34px ${BODY}`); ctx.fillText(`${num(one.count)} plays`, tx, ty + 56);
-    y += bh + 36;
+      let ty = cy + d1 / 2 + 40;
+      for (const l of g.lines) { ty += g.size; ctx.fillText(l, cx, ty); }
+      plain(ctx, `400 30px ${OSD}`, 2); ctx.fillStyle = sw.accent; ctx.fillText(`${num(one.count)} PLAYS`, cx, ty + 56);
+    } else {
+      hide(cx - 260, cy + d1 / 2 + 60, 520, 70, sw.accent);
+    }
+    ctx.textAlign = "left";
   }
 
-  // Two to five, as tape spines.
+  // Two to five as a plain numbered list.
   const rows = f.top.slice(1, 5);
-  const space = H - 330 - y;
-  const rh = Math.min(210, Math.floor(space / Math.max(1, rows.length)));
-  y += Math.max(0, (space - rh * rows.length) / 3);
+  const top = 1130, rh = 132;
   rows.forEach((c, k) => {
-    const i = k + 1, top = y + k * rh, bh = rh - 22;
-    ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(M + 6, top + 8, R - M, bh);
-    ctx.fillStyle = C.case; ctx.fillRect(M, top, R - M, bh);
-    ctx.fillStyle = sw.field === C.label ? C.sticker : C.label; ctx.fillRect(M, top, 96, bh);
-    ctx.fillStyle = C.case; ctx.textAlign = "center"; brand(ctx, 60); ctx.fillText(String(i + 1), M + 48, top + bh / 2 + 22); ctx.textAlign = "left";
-    const dd = Math.min(136, bh - 34);
-    if (o.names) logoDisc(ctx, logo(i), c.name, M + 96 + 24 + dd / 2, top + bh / 2, dd, C.paper);
-    const nx = o.names ? M + 96 + 24 + dd + 30 : M + 96 + 34;
-    plain(ctx, `700 32px ${BODY}`); ctx.fillStyle = C.sticker; ctx.textAlign = "right";
-    const cnt = num(c.count); ctx.fillText(cnt, R - 30, top + bh / 2 + 12); const cw = ctx.measureText(cnt).width; ctx.textAlign = "left";
+    const y = top + k * rh, mid = y + rh / 2;
+    ctx.fillStyle = soft; ctx.fillRect(M, y, R - M, 2);
+    ctx.fillStyle = sw.accent; brand(ctx, 84); ctx.fillText(String(k + 2), M, mid + 30);
+    const dd = 96, dx = M + 110 + dd / 2;
+    if (o.names) logoDisc(ctx, logo(k + 1), c.name, dx, mid, dd, C.paper);
+    const nx = M + 110 + dd + 34;
+    plain(ctx, `400 28px ${OSD}`, 2); ctx.fillStyle = sw.ink; ctx.textAlign = "right";
+    const cnt = num(c.count); ctx.fillText(cnt, R, mid + 10); const cw = ctx.measureText(cnt).width; ctx.textAlign = "left";
+    const room = R - 30 - cw - (o.names ? nx : M + 110);
     if (o.names) {
-      ctx.fillStyle = C.paper; fit(ctx, c.name, R - 60 - cw - nx, 46, (s) => plain(ctx, `800 ${s}px ${BODY}`));
-      ctx.fillText(ellipsize(ctx, c.name, R - 60 - cw - nx), nx, top + bh / 2 + 15);
-    } else redact(nx, top + bh / 2 - 20, (R - 60 - cw - nx) * (0.75 - k * 0.08), 40, "#3a3a44");
+      ctx.fillStyle = sw.ink; fit(ctx, c.name, room, 54, (s) => plain(ctx, `800 ${s}px ${BODY}`));
+      ctx.fillText(ellipsize(ctx, c.name, room), nx, mid + 18);
+    } else hide(M + 110, mid - 20, room * (0.8 - k * 0.1), 40, soft);
   });
 
   // Footer: the lead number and the genre, then the address.
   const fy = H - 150;
+  ctx.fillStyle = soft; ctx.fillRect(M, fy - 96, R - M, 2);
   ctx.fillStyle = sw.ink; brand(ctx, 64); ctx.fillText(h.big, M, fy);
   const bw = ctx.measureText(h.big).width;
   plain(ctx, `400 28px ${OSD}`, 2); ctx.fillText(h.unit, M + bw + 22, fy - 6);
@@ -610,7 +602,7 @@ export function drawCard(canvas: HTMLCanvasElement, d: StoryData, o: CardOptions
   if (d.demo) {
     // Each style has one empty spot for the stamp, away from the numbers and names.
     const spot: Record<CardStyle, [number, number]> = {
-      top5: [spec.w - 250, 1650],
+      top5: [spec.w - 230, 420],
       case: [spec.w - 300, spec.h - 500],
       receipt: [spec.w / 2 - 120, spec.h - 52],
       screen: [spec.w - 260, spec.h - 230],

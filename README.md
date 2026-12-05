@@ -9,7 +9,7 @@ Your year on YouTube, played back like a rental tape. Drop your Google Takeout e
 ## What you get
 
 - **A story in four acts.** How much you watched and the days you showed up, your hour of the night, your longest sitting, the Shorts scroll, the ads you sat through, the creators on your shelf, the video you kept coming back to, and the genre that sums you up.
-- **Five share cards.** Top five, tape case, rental receipt, VCR screen (1080 × 1920, for Stories) and a wide cassette label (1200 × 630, for posts). Five colours, and a choice of which number leads: plays, days, streak, night share or Shorts.
+- **Five share cards.** Top creators, tape case, rental receipt, VCR screen (1080 × 1920, for Stories) and a wide cassette label (1200 × 630, for posts). Five colours, and a choice of which number leads: plays, days, streak, night share or Shorts.
 - **Save any slide.** Every slide in the story can be saved or shared as an image, with the site's address on it.
 - **Every year on the tape.** Pick a single year or all time; switch between them from the card page.
 
