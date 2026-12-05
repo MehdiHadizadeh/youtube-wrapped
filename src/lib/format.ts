@@ -52,7 +52,8 @@ export function countUp(node: HTMLElement, opts: { to: number; ms?: number; form
   const start = performance.now();
   let raf = 0;
   const tick = (now: number) => {
-    const p = Math.min(1, (now - start) / ms);
+    // A frame timestamp can predate start; clamp so the counter never shows negatives.
+    const p = Math.min(1, Math.max(0, (now - start) / ms));
     const eased = 1 - Math.pow(1 - p, 4);
     node.textContent = format(Math.round(opts.to * eased));
     if (p < 1) raf = requestAnimationFrame(tick);
