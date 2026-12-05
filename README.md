@@ -4,7 +4,9 @@ Your year on YouTube as a short story you can share, made from your Google Takeo
 
 **[Open YouTube Wrapped](https://mehdihadizadeh.github.io/youtube-wrapped/)**
 
-Drop the `.zip` Google gives you and play your year back like a rental tape: how much you watched, the days you showed up, your hour of the night, your longest sitting, the Shorts scroll, the ads you sat through, the creators on your shelf, and the genre that sums you up. Then make a tape-case card for your Stories and choose exactly what it shows.
+No export yet? Press **play a demo tape** to see the whole story with a made-up viewer.
+
+Drop the `.zip` Google gives you and play your year back like a rental tape: how much you watched, the days you showed up, your hour of the night, your longest sitting, the Shorts scroll, the ads you sat through, the creators on your shelf, and the genre that sums you up. Then make a share card in one of four styles (tape case, rental receipt, VCR screen, or a wide cassette label for posts and links) and five colours, and choose exactly what it shows.
 
 > Unofficial. Not affiliated with, endorsed by or sponsored by YouTube or Google.
 
