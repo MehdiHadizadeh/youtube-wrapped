@@ -73,7 +73,6 @@ const scale = (x, typical, extreme) => clamp01((x - typical) / (extreme - typica
 const pctOf = (x) => `${Math.round(x * 100)}%`;
 const n = (x) => x.toLocaleString("en-US");
 const DAY = 86400000;
-const hm = (s) => { const m = s ? Math.round((s.end - s.start) / 60000) : 0; return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; };
 
 function signals(r) {
   const long = Math.max(1, r.totals.long ?? r.totals.videos - r.totals.removed);
@@ -115,9 +114,9 @@ export const ARCHETYPES = [
     line: (r) => `${n(r.totals.channels)} different creators, ${n(r.totals.newChannels)} of them new.`,
   },
   {
-    id: "binge", name: "Binge Pilot", rule: "Scored on sittings of two hours or more per active week (none is typical, one a week is the top).",
+    id: "binge", name: "Binge Pilot", rule: "Scored on stretches where you kept starting regular videos, never more than 30 minutes apart, for two hours or more, per active week (none is typical, one a week is the top).",
     score: (s) => scale(s.binge, 0, 1),
-    line: (r) => `${n(r.sessions.binges)} sittings of two hours or more. The longest ran ${hm(r.sessions.longest)}.`,
+    line: (r) => `${n(r.sessions.binges)} times you kept pressing play for two hours or more.`,
   },
   {
     id: "regular", name: "Daily Regular", rule: "Scored on the share of days in your file with at least one play (50% is typical, 95% is the top).",

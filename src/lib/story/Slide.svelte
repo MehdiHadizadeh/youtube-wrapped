@@ -119,33 +119,7 @@
       <div class="hours-axis osd"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
     </div>
     <p class="body-lg">{r.peak.hour < 5 ? `${weekdayName(r.peak.weekday)} after midnight was yours.` : `${weekdayName(r.peak.weekday)} ${partOfDay(r.peak.hour)} were yours.`} {pct(r.night.evening)} of your plays started after 22:00.</p>
-    {#if r.night.latest}<p class="hand foot-hand foot">Latest night: {clockOf(r.night.latest.minute)}, {fmt.day(r.night.latest.t)}.</p>{/if}
-
-  {:else if slide.kind === "binge" && r.sessions.longest}
-    {@const s = r.sessions.longest}
-    {@const mins = Math.round((s.end - s.start) / 60000)}
-    <p class="hand lead">Your longest sitting</p>
-    <p class="brand hero dur" style="--n:7">{#if mins >= 60}{Math.floor(mins / 60)}<span class="unit-lg">h</span>{/if}{mins % 60}<span class="unit-lg">min</span></p>
-    <p class="cap">{fmt.date(s.start)}. Regular videos, never more than 30 minutes apart; Shorts not counted.</p>
-    <!-- Read like a deck's display: when it started, how long it ran, when it stopped. -->
-    <div class="deckline">
-      <div class="dk"><span class="osd">Start</span><b>{fmt.time(s.start)}</b></div>
-      <div class="dk run"><span class="osd">Videos</span><b>{s.count}</b></div>
-      <div class="dk"><span class="osd">Stop</span><b>{fmt.time(s.end)}</b></div>
-    </div>
-    <div class="pair">
-      <div class="pair-item">
-        <Thumb id={vid(s.first.url)} alt="" on={data.thumbs} tilt={-2} title={s.first.title} />
-        <p class="cap">Started with</p>
-        <p class="clip" dir="auto">{s.first.title}</p>
-      </div>
-      <div class="pair-item">
-        <Thumb id={vid(s.last.url)} alt="" on={data.thumbs} tilt={1.5} title={s.last.title} />
-        <p class="cap">Ended on</p>
-        <p class="clip" dir="auto">{s.last.title}</p>
-      </div>
-    </div>
-    {#if r.sessions.binges > 1}<p class="note foot">{num(r.sessions.binges)} sittings of two hours or more</p>{/if}
+    {#if r.night.latest}<p class="note foot">Latest night: {clockOf(r.night.latest.minute)}, {fmt.day(r.night.latest.t)}.</p>{/if}
 
   {:else if slide.kind === "months"}
     <p class="hand lead">Your busiest month</p>
@@ -346,7 +320,6 @@
   .tilt-r.sticker { transform: rotate(8deg); }
   .s-sm { font-size: 13px; }
   .s-lg { font-size: 38px; margin: 2px 0; }
-  .foot-hand { font-size: 23px; }
   .body-sm { font-size: 16px; line-height: 1.45; opacity: 0.92; }
   /* The rule opens as a note pinned to the bottom, out of the flow, so nothing on the slide moves. */
   .slide > .rulebox { position: absolute; left: 20px; right: 20px; bottom: 22px; z-index: 3; background: var(--paper); color: var(--case); padding: 12px 14px; font-size: 15px; line-height: 1.4; font-weight: 600; box-shadow: 0 10px 24px rgb(0 0 0 / 0.35); }
@@ -376,12 +349,6 @@
   .hours i { display: block; height: var(--h); background: rgb(247 247 242 / 0.5); border-radius: 1px 1px 0 0; }
   .hours i.pk { background: var(--sticker); }
   .hours-axis { display: flex; justify-content: space-between; font-size: 11px; opacity: 0.75; margin-top: -4px; }
-  .deckline { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-  .dur .unit-lg { margin: 0 0.25em 0 0.06em; }
-  .dk { display: grid; gap: 2px; background: var(--case); color: var(--paper); padding: 8px 10px; border-radius: 6px; }
-  .dk .osd { font-size: 11px; opacity: 0.8; }
-  .dk b { font-family: var(--f-brand); font-style: italic; font-weight: 900; font-size: 24px; color: var(--sticker); font-variant-numeric: tabular-nums; }
-  .dk.run b { color: var(--paper); }
   .split { display: flex; height: 44px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 2px var(--case); }
   .split span { display: flex; align-items: center; padding: 0 12px; font-size: 14px; white-space: nowrap; }
   .split .sh { background: var(--case); color: var(--sticker); }
@@ -436,10 +403,6 @@
   @media (prefers-reduced-motion: no-preference) {
     .arrival { animation: slide-in 0.5s var(--ease-out) both; animation-delay: var(--d); }
   }
-  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .pair-item { display: grid; gap: 6px; align-content: start; }
-  .pair-item .cap { margin-top: 6px; }
-  .clip { font-size: 15px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 
   .repeat { position: relative; }
   .count { position: absolute; right: -6px; bottom: -26px; width: 96px; height: 96px; transform: rotate(9deg); }
