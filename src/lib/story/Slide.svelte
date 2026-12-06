@@ -54,7 +54,7 @@
         </div>
       {/if}
     </div>
-    {#if r.streak && r.streak.days >= 2}<p class="cap when">Streak: {fmt.dayKey(r.streak.start, all)} to {fmt.dayKey(r.streak.end, all)}</p>{/if}
+    {#if r.streak && r.streak.days >= 2}<p class="note foot">Streak: {fmt.dayKey(r.streak.start, all)} to {fmt.dayKey(r.streak.end, all)}</p>{/if}
 
   {:else if slide.kind === "grid"}
     <p class="hand lead">Your year, day by day</p>
@@ -76,25 +76,19 @@
       <span class="rest"><b>Videos</b></span>
     </div>
     <p class="cap">{num(sf.certain)} for sure, the rest from how fast you swiped.</p>
-    <div class="scroll-row">
-      {#if sf.top.length}
-        <div class="phones-wrap">
-          <ol class="phones" aria-hidden="true">
-            {#each sf.top.slice(0, 3) as c, k}
-              <li class="phone" style:--k={k}><Avatar url={c.url ?? c.key} name={c.name} size={38} on={data.thumbs} /></li>
-            {/each}
-          </ol>
-          <p class="cap ph-names" dir="auto">Most swiped: {sf.top.slice(0, 3).map((c) => c.name).join(", ")}</p>
-        </div>
-      {/if}
-      {#if sf.longest}
-        <div class="lab tilt-r scroll-lab">
-          <p class="cap mute">Longest scroll</p>
-          <p class="brand mid">{num(sf.longest.count)}</p>
-          <p class="cap">in a row, {fmt.date(sf.longest.start)}</p>
-        </div>
-      {/if}
-    </div>
+    {#if sf.top.length}
+      <ol class="tiles" aria-label="The creators you swiped through most">
+        {#each sf.top.slice(0, 3) as c, k}
+          <li class="tile" style:--d="{300 + k * 110}ms">
+            <span class="tile-rank osd">#{k + 1}</span>
+            <Avatar url={c.url ?? c.key} name={c.name} size={52} on={data.thumbs} />
+            <span class="tile-name" dir="auto">{c.name}</span>
+            <span class="tile-n osd">{num(c.count)} swipes</span>
+          </li>
+        {/each}
+      </ol>
+    {/if}
+    {#if sf.longest}<p class="note foot">Longest scroll: {num(sf.longest.count)} in a row, {fmt.date(sf.longest.start)}</p>{/if}
 
   {:else if slide.kind === "first" && r.firstPlay}
     {@const f = r.firstPlay}
@@ -110,43 +104,32 @@
     {@const hours = Array.from({ length: 24 }, (_, h) => r.heat.reduce((a, row) => a + row[h], 0))}
     {@const top = Math.max(1, ...hours)}
     <p class="hand lead">Your timer was set to</p>
-    <!-- A 24-hour dial: each spoke is an hour of the day, its length that hour's plays. -->
-    <svg class="dial" viewBox="0 0 300 300" role="img" aria-label="Plays by hour of the day, busiest at {hh(r.peak.hour)}">
-      {#each hours as n, h}
-        {@const a = ((h / 24) * 360 - 90) * (Math.PI / 180)}
-        {@const len = 8 + (n / top) * 62}
-        <line x1={150 + Math.cos(a) * 82} y1={150 + Math.sin(a) * 82} x2={150 + Math.cos(a) * (82 + len)} y2={150 + Math.sin(a) * (82 + len)}
-          class:pk={h === r.peak.hour} stroke-width="11" stroke-linecap="butt" />
-      {/each}
-      {#each [0, 6, 12, 18] as h}
-        {@const a = ((h / 24) * 360 - 90) * (Math.PI / 180)}
-        <text x={150 + Math.cos(a) * 66} y={150 + Math.sin(a) * 66 + 5} text-anchor="middle" class="tick">{String(h).padStart(2, "0")}</text>
-      {/each}
-      <circle cx="150" cy="150" r="52" class="face" />
-      <text x="150" y="134" text-anchor="middle" class="day">{weekdayShort(r.peak.weekday).toUpperCase()}</text>
-      <text x="150" y="170" text-anchor="middle" class="clk">{hh(r.peak.hour)}</text>
-    </svg>
-    <p class="body-lg">{r.peak.hour < 5 ? `${weekdayName(r.peak.weekday)} after midnight was yours.` : `${weekdayName(r.peak.weekday)} ${partOfDay(r.peak.hour)} were yours.`} {pct(r.night.evening)} of your plays started after 22:00.</p>
-    <div class="bars week" aria-label="Plays by weekday">
-      {#each r.weekdays as n, d}
-        <div class="bar-col">
-          <i style:height="{Math.max(4, (n / maxDay) * 100)}%" class:peak={d === r.peak.weekday}></i>
-          <span class="axis">{weekdayShort(d)[0]}</span>
-        </div>
-      {/each}
+    <!-- The VCR's timer screen: the day and time it is set to, and the whole day underneath,
+         one bar per hour, so you can see the habit around the peak. -->
+    <div class="vcr" role="img" aria-label="Busiest at {hh(r.peak.hour)} on {weekdayName(r.peak.weekday)}s; plays by hour of the day">
+      <div class="vcr-top osd"><span><i class="rec"></i>Timer rec</span><span>Weekly</span></div>
+      <div class="vcr-set">
+        <span class="osd vcr-day">{weekdayShort(r.peak.weekday)}</span>
+        <span class="brand vcr-clock">{hh(r.peak.hour)}</span>
+      </div>
+      <div class="hours">
+        {#each hours as n, h}<i class:pk={h === r.peak.hour} style:--h="{Math.max(4, (n / top) * 100)}%"></i>{/each}
+      </div>
+      <div class="hours-axis osd"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
     </div>
+    <p class="body-lg">{r.peak.hour < 5 ? `${weekdayName(r.peak.weekday)} after midnight was yours.` : `${weekdayName(r.peak.weekday)} ${partOfDay(r.peak.hour)} were yours.`} {pct(r.night.evening)} of your plays started after 22:00.</p>
     {#if r.night.latest}<p class="hand foot-hand foot">Latest night: {clockOf(r.night.latest.minute)}, {fmt.day(r.night.latest.t)}.</p>{/if}
 
   {:else if slide.kind === "binge" && r.sessions.longest}
     {@const s = r.sessions.longest}
     {@const mins = Math.round((s.end - s.start) / 60000)}
-    <p class="hand lead">Your longest sitting, Shorts not counted</p>
-    <p class="brand hero" style="--n:{String(s.count).length + 3}"><span use:countUp={{ to: s.count }}>{s.count}</span> <span class="unit-lg">videos</span></p>
-    <p class="cap">{fmt.date(s.start)}, never more than 30 minutes between plays</p>
+    <p class="hand lead">Your longest sitting</p>
+    <p class="brand hero dur" style="--n:7">{#if mins >= 60}{Math.floor(mins / 60)}<span class="unit-lg">h</span>{/if}{mins % 60}<span class="unit-lg">min</span></p>
+    <p class="cap">{fmt.date(s.start)}. Regular videos, never more than 30 minutes apart; Shorts not counted.</p>
     <!-- Read like a deck's display: when it started, how long it ran, when it stopped. -->
     <div class="deckline">
       <div class="dk"><span class="osd">Start</span><b>{fmt.time(s.start)}</b></div>
-      <div class="dk run"><span class="osd">Ran</span><b>{Math.floor(mins / 60)}:{String(mins % 60).padStart(2, "0")}</b></div>
+      <div class="dk run"><span class="osd">Videos</span><b>{s.count}</b></div>
       <div class="dk"><span class="osd">Stop</span><b>{fmt.time(s.end)}</b></div>
     </div>
     <div class="pair">
@@ -161,7 +144,7 @@
         <p class="clip" dir="auto">{s.last.title}</p>
       </div>
     </div>
-    {#if r.sessions.binges > 1}<p class="note foot">{num(r.sessions.binges)} sittings of 20+ videos</p>{/if}
+    {#if r.sessions.binges > 1}<p class="note foot">{num(r.sessions.binges)} sittings of two hours or more</p>{/if}
 
   {:else if slide.kind === "months"}
     <p class="hand lead">Your busiest month</p>
@@ -367,15 +350,20 @@
   .bar-col i.peak { background: var(--signal); }
   .axis { font-size: 13px; font-weight: 700; }
 
-  .dial { width: min(80%, 300px, 38cqh); align-self: center; overflow: visible; }
-  .dial line { stroke: var(--case); }
-  .dial line.pk { stroke: var(--signal); }
-  .dial .face { fill: var(--case); }
-  .dial .tick { font-family: var(--f-osd); font-size: 13px; fill: var(--case); }
-  .dial .day { font-family: var(--f-osd); font-size: 14px; fill: var(--paper); }
-  .dial .clk { font-family: var(--f-brand); font-weight: 900; font-style: italic; font-size: 34px; fill: var(--sticker); }
-  .bars.week { height: 64px; }
+  .vcr { background: var(--case); color: var(--paper); border-radius: 10px; padding: 14px 16px 12px; display: grid; gap: 10px; box-shadow: 0 12px 26px rgb(0 0 0 / 0.28); }
+  .vcr-top { display: flex; justify-content: space-between; font-size: 12px; opacity: 0.85; }
+  .rec { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--label); margin-right: 6px; vertical-align: 1px; }
+  @media (prefers-reduced-motion: no-preference) { .rec { animation: blink 1.2s steps(2) infinite; } }
+  @keyframes blink { 50% { opacity: 0; } }
+  .vcr-set { display: flex; align-items: baseline; gap: 14px; }
+  .vcr-day { font-size: 22px; color: var(--paper); }
+  .vcr-clock { font-size: clamp(44px, 15cqw, 72px); color: var(--sticker); line-height: 0.9; font-variant-numeric: tabular-nums; }
+  .hours { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; align-items: end; height: 64px; border-bottom: 1px solid rgb(247 247 242 / 0.25); }
+  .hours i { display: block; height: var(--h); background: rgb(247 247 242 / 0.5); border-radius: 1px 1px 0 0; }
+  .hours i.pk { background: var(--sticker); }
+  .hours-axis { display: flex; justify-content: space-between; font-size: 11px; opacity: 0.75; margin-top: -4px; }
   .deckline { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .dur .unit-lg { margin: 0 0.25em 0 0.06em; }
   .dk { display: grid; gap: 2px; background: var(--case); color: var(--paper); padding: 8px 10px; border-radius: 6px; }
   .dk .osd { font-size: 11px; opacity: 0.8; }
   .dk b { font-family: var(--f-brand); font-style: italic; font-weight: 900; font-size: 24px; color: var(--sticker); font-variant-numeric: tabular-nums; }
@@ -384,17 +372,17 @@
   .split span { display: flex; align-items: center; padding: 0 12px; font-size: 14px; white-space: nowrap; }
   .split .sh { background: var(--case); color: var(--sticker); }
   .split .rest { flex: 1; background: var(--paper); color: var(--case); justify-content: flex-end; }
-  .scroll-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
-  .phones { list-style: none; padding: 0; margin: 0; display: flex; }
-  .phone {
-    width: 66px; aspect-ratio: 9 / 16; margin-left: -6px; border-radius: 10px; background: var(--case); color: var(--paper);
-    display: grid; justify-items: center; align-content: center; gap: 8px; padding: 6px;
-    box-shadow: 0 0 0 3px var(--case), 0 10px 18px rgb(0 0 0 / 0.3); rotate: calc((var(--k) - 1) * 7deg);
+  .tiles { list-style: none; padding: 0; margin: 4px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .tile {
+    position: relative; aspect-ratio: 9 / 14; border-radius: 12px; background: var(--case); color: var(--paper);
+    display: grid; justify-items: center; align-content: center; gap: 8px; padding: 10px 8px; text-align: center;
+    box-shadow: 0 10px 20px rgb(0 0 0 / 0.25);
   }
-  .phone:first-child { margin-left: 0; }
-  .phones-wrap { display: grid; gap: 10px; min-width: 0; }
-  .ph-names { font-size: 13px; line-height: 1.3; }
-  .scroll-lab { flex: none; }
+  .tile:nth-child(1) { rotate: -3deg; } .tile:nth-child(3) { rotate: 3deg; }
+  .tile-rank { position: absolute; top: 8px; left: 9px; font-size: 11px; color: var(--sticker); }
+  .tile-name { font-size: 14px; font-weight: 800; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .tile-n { font-size: 11px; color: var(--sticker); }
+  @media (prefers-reduced-motion: no-preference) { .tile { animation: slap 0.45s var(--ease-out) both; animation-delay: var(--d); } }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .pair-item { display: grid; gap: 6px; align-content: start; }
   .pair-item .cap { margin-top: 6px; }
@@ -417,7 +405,6 @@
   .sealed .name { background: repeating-linear-gradient(-45deg, var(--paper) 0 10px, #e6e6dc 10px 20px); font-style: italic; }
   .mystery { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--sticker); color: var(--case); font-family: var(--f-sticker); font-size: 26px; box-shadow: 0 0 0 3px var(--paper); }
   .plays { font-size: 18px; }
-  .when { align-self: flex-end; margin-top: -6px; }
   .meter { display: grid; gap: 10px; margin-top: 6px; }
   .meter-k { font-size: 12px; color: var(--paper-mute); }
   .m-row { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) 2.4em; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
