@@ -426,8 +426,11 @@ function buildReport(items, ctx) {
 
   const inPeriod = (t) => t >= start && t <= end;
   const periodSessions = ctx.sessions.filter((s) => inPeriod(s.start));
-  const longest = periodSessions.reduce((best, s) => (!best || s.count > best.count ? s : best), null);
-  const binges = periodSessions.filter((s) => s.count >= 20).length;
+  // The longest sitting is the longest stretch of time, not the most plays: bursts of
+  // plays seconds apart are usually Shorts the detector missed, not a night in.
+  const span = (s) => s.end - s.start;
+  const longest = periodSessions.reduce((best, s) => (!best || span(s) > span(best) || (span(s) === span(best) && s.count > best.count) ? s : best), null);
+  const binges = periodSessions.filter((s) => span(s) >= 2 * 60 * MINUTE).length;
   const scroll = ctx.shortRuns.filter((s) => inPeriod(s.start)).reduce((best, s) => (!best || s.count > best.count ? s : best), null);
 
   // One cell per viewing day for the day-by-day grid, and the busiest of them.

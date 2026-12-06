@@ -46,7 +46,7 @@ export function buildStory(
   // The day grid already shows the months; the month chart only stands in when there is no grid.
   push("months", "label", 2, !all && r.daily.length < 14 && r.volume.filter((m) => m.count > 0).length >= 3);
   push("years", "label", 2, all && years.length >= 2);
-  push("binge", "label", 2, (r.sessions.longest?.count ?? 0) >= 6);
+  push("binge", "label", 2, (r.sessions.longest?.count ?? 0) >= 4 && (r.sessions.longest?.end ?? 0) - (r.sessions.longest?.start ?? 0) >= 45 * 60000);
   push("shorts", "label", 2, r.shortsFeed.plays >= 30);
   push("ads", "case", 2, r.ads.count >= 10);
   // Act 3, people: newcomers, then the shelf from 5 to 2 with number one held back, then the reveal.
