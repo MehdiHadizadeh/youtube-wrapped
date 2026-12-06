@@ -282,9 +282,7 @@ function drawCase(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
     const g = genreLines(ctx, d.archetype.name, maxW, 112);
     brand(ctx, g.size);
     for (const l of g.lines) { y += g.size * 0.95; ctx.fillText(l, X, y); }
-    plain(ctx, `700 34px ${BODY}`); ctx.fillStyle = sw.ink;
-    for (const l of wrap(ctx, d.archetype.line, maxW, 2)) { y += 46; ctx.fillText(l, X, y); }
-    y += 26;
+    y += 30;
   }
 
   const lineH = 74;
