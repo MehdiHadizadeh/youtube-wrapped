@@ -3,6 +3,7 @@
   import Thumb from "../ui/Thumb.svelte";
   import DayGrid from "./DayGrid.svelte";
   import Avatar from "../ui/Avatar.svelte";
+  import Cassette from "../ui/Cassette.svelte";
   import { num, pct, monthName, weekdayName, weekdayShort, hh, partOfDay, makeFmt, clockOf, countUp } from "../format";
 
   let { slide, data, timeZone, onShare, onReplay, onYears }: {
@@ -213,19 +214,21 @@
 
   {:else if slide.kind === "topone" && top}
     <p class="hand lead">Number one on your shelf</p>
-    <!-- Dressed as the store's staff pick: a VHS cover with poster rays behind the picture. -->
-    <div class="cover">
-      <div class="cover-band osd"><span>Staff pick</span><span>{data.label}</span></div>
-      <div class="cover-art">
-        <span class="halo"><Avatar url={top.url ?? top.key} name={top.name} size={140} on={data.thumbs} /></span>
-        <span class="no1 stk"><span class="s-sm">No.</span><b>1</b></span>
+    <!-- The rental box of the year's pick: a clamshell with a paper sleeve, store stickers,
+         and the tape itself sliding out from behind with the creator's name on its label. -->
+    <div class="vhs">
+      <div class="tape-out" aria-hidden="true"><Cassette label={top.name.length > 18 ? top.name.slice(0, 17) + "…" : top.name} /></div>
+      <div class="box">
+        <div class="sleeve">
+          <div class="sl-top osd"><span class="fmt">VHS · SP</span><span>Staff pick</span></div>
+          <div class="cover-art"><span class="halo"><Avatar url={top.url ?? top.key} name={top.name} size={128} on={data.thumbs} /></span></div>
+          <p class="brand sl-title" dir="auto" style:--w={longest(top.name)}>{top.name}</p>
+          <p class="osd sl-specs">{pct(top.count / Math.max(1, r.totals.long))} of your videos · {newThisYear ? "new in" : "since"} {fmt.date(top.first).split(" ").slice(1).join(" ")}</p>
+          <div class="sl-foot"><span class="osd">{data.label} · No. 1</span><span class="barcode" aria-hidden="true"></span></div>
+        </div>
       </div>
-      <p class="brand cover-name" dir="auto" style:--w={longest(top.name)}>{top.name}</p>
-      <div class="cover-stats">
-        <div><b>{num(top.count)}</b><span>plays</span></div>
-        <div><b>{pct(top.count / Math.max(1, r.totals.long))}</b><span>of your videos</span></div>
-        <div><b>{fmt.date(top.first).split(" ").slice(1).join(" ")}</b><span>{newThisYear ? "new this year" : "watching since"}</span></div>
-      </div>
+      <span class="stk rented"><span class="s-sm">Rented</span><b>{num(top.count)}×</b></span>
+      <span class="rewind osd">Be kind, rewind</span>
     </div>
 
   {:else if slide.kind === "rewatch" && r.rewatched[0]}
@@ -394,21 +397,31 @@
   .tile-name { font-size: 14px; font-weight: 800; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tile-n { font-size: 11px; color: var(--sticker); }
   @media (prefers-reduced-motion: no-preference) { .tile { animation: slap 0.45s var(--ease-out) both; animation-delay: var(--d); } }
-  .cover { background: var(--case); color: var(--paper); border-radius: 10px; padding: 12px; display: grid; gap: 12px; box-shadow: 0 0 0 5px var(--paper), 0 18px 34px rgb(0 0 0 / 0.3); rotate: -1.2deg; margin: 4px 6px; }
-  .cover-band { display: flex; justify-content: space-between; font-size: 12px; color: var(--sticker); }
+  .vhs { position: relative; margin: 6px 4px 74px; }
+  .box { position: relative; z-index: 1; background: var(--case); border-radius: 12px; padding: 9px; rotate: -1.5deg; box-shadow: 0 20px 36px rgb(0 0 0 / 0.32), inset 0 0 0 2px rgb(255 255 255 / 0.06); }
+  .sleeve { background: var(--paper); color: var(--case); border-radius: 4px; padding: 10px; display: grid; gap: 8px; }
+  .sl-top { display: flex; gap: 10px; align-items: center; font-size: 11px; }
+  .sl-top .fmt { background: var(--case); color: var(--paper); padding: 1px 5px; }
   .cover-art {
-    position: relative; display: grid; place-items: center; height: min(30cqh, 220px); border-radius: 6px; overflow: hidden;
+    display: grid; place-items: center; height: min(24cqh, 190px); border-radius: 3px; overflow: hidden;
     background: repeating-conic-gradient(from 0deg at 50% 55%, var(--signal) 0 9deg, #3a46e8 9deg 18deg);
   }
-  .halo { display: grid; border-radius: 50%; box-shadow: 0 0 0 6px var(--sticker); }
-  .no1 { position: absolute; top: 10px; right: 10px; width: 76px; height: 76px; border-radius: 50%; background: var(--label); color: var(--case); transform: rotate(10deg); box-shadow: 0 6px 14px rgb(0 0 0 / 0.3); }
-  .no1 b { font-size: 34px; line-height: 0.9; }
-  .cover-name { font-size: min(clamp(30px, 10cqw, 44px), calc(130cqw / var(--w, 6))); color: var(--sticker); line-height: 1; text-wrap: balance; overflow-wrap: anywhere; }
-  .cover-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid rgb(247 247 242 / 0.2); padding-top: 10px; }
-  .cover-stats div { display: grid; grid-template-rows: auto auto; align-content: start; gap: 3px; padding: 0 8px; min-width: 0; }
-  .cover-stats div + div { border-left: 1px solid rgb(247 247 242 / 0.2); }
-  .cover-stats b { font-family: var(--f-brand); font-style: italic; font-weight: 900; font-size: clamp(16px, 5.4cqw, 22px); line-height: 1.05; white-space: nowrap; }
-  .cover-stats span { font-size: 12px; font-weight: 600; opacity: 0.8; }
+  .halo { display: grid; border-radius: 50%; box-shadow: 0 0 0 6px var(--sticker), 0 10px 20px rgb(0 0 0 / 0.35); }
+  .sl-title { font-size: min(clamp(28px, 9.5cqw, 42px), calc(125cqw / var(--w, 6))); line-height: 1; text-wrap: balance; overflow-wrap: anywhere; }
+  .sl-specs { font-size: 11px; color: var(--paper-mute); }
+  .sl-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1.5px dashed rgb(12 12 16 / 0.25); padding-top: 8px; font-size: 11px; }
+  .barcode { width: 96px; height: 22px; background: repeating-linear-gradient(90deg, var(--case) 0 2px, transparent 2px 4px, var(--case) 4px 7px, transparent 7px 9px, var(--case) 9px 10px, transparent 10px 13px); }
+  /* The tape lies in front of its box, label up, as if just taken out. */
+  .tape-out { position: absolute; z-index: 3; right: -4px; bottom: -70px; width: 56%; rotate: -5deg; }
+  .rented { position: absolute; z-index: 2; top: -18px; right: -8px; width: 86px; height: 86px; background: var(--label); color: var(--case); transform: rotate(12deg); box-shadow: 0 8px 16px rgb(0 0 0 / 0.3); }
+  .rented b { font-size: 24px; line-height: 1; }
+  .rewind { position: absolute; z-index: 2; left: -6px; bottom: -14px; background: var(--sticker); color: var(--case); font-size: 11px; padding: 5px 8px; rotate: -5deg; box-shadow: 0 4px 10px rgb(0 0 0 / 0.25); }
+  @media (prefers-reduced-motion: no-preference) {
+    .box { animation: slap 0.5s var(--ease-out) both; }
+    .tape-out { animation: slide-out 0.7s var(--ease-out) 0.35s both; }
+  }
+  @keyframes slide-out { from { transform: translateY(-40%); opacity: 0; } }
+  @container (max-height: 680px) { .tape-out { display: none; } .vhs { margin-bottom: 20px; } }
   .arrivals-k { font-size: 12px; margin-top: 4px; }
   .arrivals { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
   .arrival { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; background: var(--case); color: var(--paper); border-radius: 6px; padding: 8px 12px 8px 10px; box-shadow: 0 6px 14px rgb(0 0 0 / 0.25); }
@@ -422,7 +435,6 @@
   .ar-n .osd { font-size: 10px; opacity: 0.8; }
   @media (prefers-reduced-motion: no-preference) {
     .arrival { animation: slide-in 0.5s var(--ease-out) both; animation-delay: var(--d); }
-    .cover { animation: slap 0.5s var(--ease-out) both; }
   }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .pair-item { display: grid; gap: 6px; align-content: start; }
