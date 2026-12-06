@@ -67,21 +67,32 @@
 
   {:else if slide.kind === "shorts"}
     {@const sf = r.shortsFeed}
+    {@const share = sf.plays / Math.max(1, r.totals.videos)}
     <p class="hand lead">And then there was the scroll</p>
     <p class="brand hero" style="--n:{num(sf.plays).length}" use:countUp={{ to: sf.plays }}>{num(sf.plays)}</p>
-    <p class="body-lg">plays were Shorts, {pct(sf.plays / Math.max(1, r.totals.videos))} of everything. {num(sf.certain)} for sure, the rest from how fast you swiped.</p>
-    <div class="row">
-      {#if sf.longest}
-        <div class="lab tilt-l">
-          <p class="cap mute">Longest scroll</p>
-          <p class="brand mid">{num(sf.longest.count)} <span class="unit-md">in a row</span></p>
-          <p class="cap">{fmt.date(sf.longest.start)}</p>
+    <p class="body-lg">plays were Shorts.</p>
+    <div class="split" aria-label="{pct(share)} of your plays were Shorts">
+      <span class="sh" style:width="{Math.max(18, share * 100)}%"><b>Shorts {pct(share)}</b></span>
+      <span class="rest"><b>Videos</b></span>
+    </div>
+    <p class="cap">{num(sf.certain)} for sure, the rest from how fast you swiped.</p>
+    <div class="scroll-row">
+      {#if sf.top.length}
+        <div class="phones-wrap">
+          <ol class="phones" aria-hidden="true">
+            {#each sf.top.slice(0, 3) as c, k}
+              <li class="phone" style:--k={k}><Avatar url={c.url ?? c.key} name={c.name} size={38} on={data.thumbs} /></li>
+            {/each}
+          </ol>
+          <p class="cap ph-names" dir="auto">Most swiped: {sf.top.slice(0, 3).map((c) => c.name).join(", ")}</p>
         </div>
       {/if}
-      {#if sf.top.length}
-        <ol class="mini" aria-label="Your top Shorts creators">
-          {#each sf.top as c}<li><Avatar url={c.url ?? c.key} name={c.name} size={30} on={data.thumbs} /><span dir="auto">{c.name}</span></li>{/each}
-        </ol>
+      {#if sf.longest}
+        <div class="lab tilt-r scroll-lab">
+          <p class="cap mute">Longest scroll</p>
+          <p class="brand mid">{num(sf.longest.count)}</p>
+          <p class="cap">in a row, {fmt.date(sf.longest.start)}</p>
+        </div>
       {/if}
     </div>
 
@@ -96,13 +107,27 @@
     </div>
 
   {:else if slide.kind === "hour" && r.peak}
+    {@const hours = Array.from({ length: 24 }, (_, h) => r.heat.reduce((a, row) => a + row[h], 0))}
+    {@const top = Math.max(1, ...hours)}
     <p class="hand lead">Your timer was set to</p>
-    <div class="timer">
-      <div class="osd timer-top"><span>{weekdayShort(r.peak.weekday)}</span><span>weekly</span></div>
-      <p class="brand clock">{hh(r.peak.hour)}</p>
-    </div>
+    <!-- A 24-hour dial: each spoke is an hour of the day, its length that hour's plays. -->
+    <svg class="dial" viewBox="0 0 300 300" role="img" aria-label="Plays by hour of the day, busiest at {hh(r.peak.hour)}">
+      {#each hours as n, h}
+        {@const a = ((h / 24) * 360 - 90) * (Math.PI / 180)}
+        {@const len = 8 + (n / top) * 62}
+        <line x1={150 + Math.cos(a) * 82} y1={150 + Math.sin(a) * 82} x2={150 + Math.cos(a) * (82 + len)} y2={150 + Math.sin(a) * (82 + len)}
+          class:pk={h === r.peak.hour} stroke-width="11" stroke-linecap="butt" />
+      {/each}
+      {#each [0, 6, 12, 18] as h}
+        {@const a = ((h / 24) * 360 - 90) * (Math.PI / 180)}
+        <text x={150 + Math.cos(a) * 66} y={150 + Math.sin(a) * 66 + 5} text-anchor="middle" class="tick">{String(h).padStart(2, "0")}</text>
+      {/each}
+      <circle cx="150" cy="150" r="52" class="face" />
+      <text x="150" y="134" text-anchor="middle" class="day">{weekdayShort(r.peak.weekday).toUpperCase()}</text>
+      <text x="150" y="170" text-anchor="middle" class="clk">{hh(r.peak.hour)}</text>
+    </svg>
     <p class="body-lg">{r.peak.hour < 5 ? `${weekdayName(r.peak.weekday)} after midnight was yours.` : `${weekdayName(r.peak.weekday)} ${partOfDay(r.peak.hour)} were yours.`} {pct(r.night.evening)} of your plays started after 22:00.</p>
-    <div class="bars" aria-label="Plays by weekday">
+    <div class="bars week" aria-label="Plays by weekday">
       {#each r.weekdays as n, d}
         <div class="bar-col">
           <i style:height="{Math.max(4, (n / maxDay) * 100)}%" class:peak={d === r.peak.weekday}></i>
@@ -114,9 +139,16 @@
 
   {:else if slide.kind === "binge" && r.sessions.longest}
     {@const s = r.sessions.longest}
+    {@const mins = Math.round((s.end - s.start) / 60000)}
     <p class="hand lead">Your longest sitting, Shorts not counted</p>
     <p class="brand hero" style="--n:{String(s.count).length + 3}"><span use:countUp={{ to: s.count }}>{s.count}</span> <span class="unit-lg">videos</span></p>
-    <p class="body-lg">{fmt.date(s.start)}, {fmt.time(s.start)} to {fmt.time(s.end)}, never more than 30 minutes between plays.</p>
+    <p class="cap">{fmt.date(s.start)}, never more than 30 minutes between plays</p>
+    <!-- Read like a deck's display: when it started, how long it ran, when it stopped. -->
+    <div class="deckline">
+      <div class="dk"><span class="osd">Start</span><b>{fmt.time(s.start)}</b></div>
+      <div class="dk run"><span class="osd">Ran</span><b>{Math.floor(mins / 60)}:{String(mins % 60).padStart(2, "0")}</b></div>
+      <div class="dk"><span class="osd">Stop</span><b>{fmt.time(s.end)}</b></div>
+    </div>
     <div class="pair">
       <div class="pair-item">
         <Thumb id={vid(s.first.url)} alt="" on={data.thumbs} tilt={-2} title={s.first.title} />
@@ -177,21 +209,20 @@
     {/if}
 
   {:else if slide.kind === "shelf"}
-    <h2 class="brand big">Your top five</h2>
-    <!-- Same ranked list as the top creators card; number one stays sealed until the next slide. -->
-    <ol class="rank-list">
-      <li class="rk sealed" style="--d:520ms">
-        <span class="rk-n brand">1</span>
-        <span class="mystery" aria-hidden="true">?</span>
-        <span class="rk-name">Revealed next</span>
-        <span class="rk-c"></span>
+    <h2 class="brand big">Your top<br />five</h2>
+    <ol class="shelf">
+      <li class="spine one sealed" style="--d:360ms">
+        <span class="rank brand">1</span>
+        <span class="face"><span class="mystery" aria-hidden="true">?</span></span>
+        <span class="name">Revealed next</span>
+        <span class="plays brand"></span>
       </li>
       {#each r.topChannels.slice(1, 5) as c, k}
-        <li class="rk" style="--d:{(3 - k) * 110}ms">
-          <span class="rk-n brand">{k + 2}</span>
-          <Avatar url={c.url ?? c.key} name={c.name} size={46} on={data.thumbs} />
-          <span class="rk-name" dir="auto">{c.name}</span>
-          <span class="rk-c">{num(c.count)}</span>
+        <li class="spine" style="--d:{(3 - k) * 90}ms">
+          <span class="rank brand">{k + 2}</span>
+          <span class="face"><Avatar url={c.url ?? c.key} name={c.name} size={36} on={data.thumbs} /></span>
+          <span class="name" dir="auto">{c.name}</span>
+          <span class="plays brand">{num(c.count)}</span>
         </li>
       {/each}
     </ol>
@@ -208,12 +239,6 @@
       <div class="stk sticker tilt-r" style="background:var(--label);color:var(--case)"><b class="s-lg">{pct(top.count / Math.max(1, r.totals.long))}</b><span class="s-sm">of your<br />videos</span></div>
     </div>
     <p class="body-lg">{newThisYear ? `New this year: you first watched them on ${fmt.date(top.first)}.` : `Watching since ${fmt.date(top.first)}.`}</p>
-    {#if top.video}
-      <div class="their">
-        <Thumb id={top.video.id} alt="" on={data.thumbs} tilt={-1.5} title={top.video.title} channel={top.name} />
-        <p class="cap">Your most played from them</p>
-      </div>
-    {/if}
 
   {:else if slide.kind === "rewatch" && r.rewatched[0]}
     {@const v = r.rewatched[0]}
@@ -342,6 +367,34 @@
   .bar-col i.peak { background: var(--signal); }
   .axis { font-size: 13px; font-weight: 700; }
 
+  .dial { width: min(80%, 300px, 38cqh); align-self: center; overflow: visible; }
+  .dial line { stroke: var(--case); }
+  .dial line.pk { stroke: var(--signal); }
+  .dial .face { fill: var(--case); }
+  .dial .tick { font-family: var(--f-osd); font-size: 13px; fill: var(--case); }
+  .dial .day { font-family: var(--f-osd); font-size: 14px; fill: var(--paper); }
+  .dial .clk { font-family: var(--f-brand); font-weight: 900; font-style: italic; font-size: 34px; fill: var(--sticker); }
+  .bars.week { height: 64px; }
+  .deckline { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .dk { display: grid; gap: 2px; background: var(--case); color: var(--paper); padding: 8px 10px; border-radius: 6px; }
+  .dk .osd { font-size: 11px; opacity: 0.8; }
+  .dk b { font-family: var(--f-brand); font-style: italic; font-weight: 900; font-size: 24px; color: var(--sticker); font-variant-numeric: tabular-nums; }
+  .dk.run b { color: var(--paper); }
+  .split { display: flex; height: 44px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 2px var(--case); }
+  .split span { display: flex; align-items: center; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+  .split .sh { background: var(--case); color: var(--sticker); }
+  .split .rest { flex: 1; background: var(--paper); color: var(--case); justify-content: flex-end; }
+  .scroll-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; }
+  .phones { list-style: none; padding: 0; margin: 0; display: flex; }
+  .phone {
+    width: 66px; aspect-ratio: 9 / 16; margin-left: -6px; border-radius: 10px; background: var(--case); color: var(--paper);
+    display: grid; justify-items: center; align-content: center; gap: 8px; padding: 6px;
+    box-shadow: 0 0 0 3px var(--case), 0 10px 18px rgb(0 0 0 / 0.3); rotate: calc((var(--k) - 1) * 7deg);
+  }
+  .phone:first-child { margin-left: 0; }
+  .phones-wrap { display: grid; gap: 10px; min-width: 0; }
+  .ph-names { font-size: 13px; line-height: 1.3; }
+  .scroll-lab { flex: none; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .pair-item { display: grid; gap: 6px; align-content: start; }
   .pair-item .cap { margin-top: 6px; }
@@ -350,17 +403,20 @@
   .repeat { position: relative; }
   .count { position: absolute; right: -6px; bottom: -26px; width: 96px; height: 96px; transform: rotate(9deg); }
 
-  .rank-list { list-style: none; padding: 0; margin: 0; display: grid; }
-  .rk { display: grid; grid-template-columns: 42px auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-top: 1.5px solid rgb(12 12 16 / 0.18); }
-  .rk:last-child { border-bottom: 1.5px solid rgb(12 12 16 / 0.18); }
-  .rk-n { font-size: 40px; line-height: 1; }
-  .rk-name { font-weight: 800; font-size: 19px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rk-c { font-family: var(--f-osd); font-size: 13px; font-variant-numeric: tabular-nums; }
-  .sealed .rk-name { font-style: italic; opacity: 0.75; }
-  .sealed .rk-n { color: var(--signal); }
-  .mystery { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--case); color: var(--sticker); font-family: var(--f-sticker); font-size: 24px; }
-  .their { display: grid; gap: 8px; width: 62%; margin-top: 4px; }
-  @container (max-height: 700px) { .their { display: none; } }
+  .shelf { list-style: none; padding: 0; display: grid; gap: 8px; }
+  .spine {
+    height: 58px; background: var(--case); color: var(--paper); border-radius: 3px;
+    display: grid; grid-template-columns: 44px auto minmax(0, 1fr) auto; align-items: center; padding-right: 12px;
+    box-shadow: 0 3px 0 rgb(0 0 0 / 0.25);
+  }
+  .spine.one { height: 86px; }
+  .rank { height: 100%; display: grid; place-items: center; background: var(--label); color: var(--case); font-size: 24px; }
+  .one .rank { background: var(--signal); color: var(--paper); font-size: 32px; }
+  .name { background: var(--paper); color: var(--case); margin: 0 10px; padding: 6px 10px; font-weight: 800; font-size: 18px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .one .name { font-size: 22px; }
+  .sealed .name { background: repeating-linear-gradient(-45deg, var(--paper) 0 10px, #e6e6dc 10px 20px); font-style: italic; }
+  .mystery { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--sticker); color: var(--case); font-family: var(--f-sticker); font-size: 26px; box-shadow: 0 0 0 3px var(--paper); }
+  .plays { font-size: 18px; }
   .when { align-self: flex-end; margin-top: -6px; }
   .meter { display: grid; gap: 10px; margin-top: 6px; }
   .meter-k { font-size: 12px; color: var(--paper-mute); }
@@ -371,7 +427,7 @@
   .m-row.lead { color: var(--sticker); }
   .m-val { font-family: var(--f-brand); font-style: italic; font-size: 18px; text-align: right; }
   @media (prefers-reduced-motion: no-preference) {
-    .rk { animation: slide-in 0.5s var(--ease-out) both; animation-delay: var(--d); }
+    .spine { animation: slide-in 0.5s var(--ease-out) both; animation-delay: var(--d); }
     .m-bar i { animation: grow 0.7s var(--ease-out) both; animation-delay: var(--d); transform-origin: left; }
     .lab, .stk { animation: slap 0.45s var(--ease-out) both; animation-delay: 0.35s; }
   }
