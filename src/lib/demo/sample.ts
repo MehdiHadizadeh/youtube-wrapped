@@ -49,7 +49,7 @@ export function buildDemoTape(): { watch: Entry[]; search: Entry[] } {
   const favourite = channels[0];
   // The one upload they keep going back to, so the favourite's most-played video is stable.
   const favouriteVideo = favourite.videos.find((v) => /neptune/i.test(v.title)) ?? favourite.videos[0];
-  const late = new Set(channels.slice(-5, -1)); // first found in 2026
+  const late = new Set(channels.slice(-6, -1)); // first found in 2026, enough for the "new on your shelf" slide
   let queues = new Map<Channel, Video[]>();
   let rewatchedFavourite = 0;
   const shuffled = (xs: Video[]) => xs.map((v) => [rand(), v] as const).sort((a, b) => a[0] - b[0]).map(([, v]) => v);

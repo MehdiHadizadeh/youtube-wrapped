@@ -192,7 +192,7 @@
     {/if}
 
   {:else if slide.kind === "shelf"}
-    <h2 class="brand big">Your top<br />five</h2>
+    <p class="hand lead">Your top five</p>
     <ol class="shelf">
       <li class="spine one sealed" style="--d:360ms">
         <span class="rank brand">1</span>
@@ -213,15 +213,20 @@
 
   {:else if slide.kind === "topone" && top}
     <p class="hand lead">Number one on your shelf</p>
-    <div class="who">
-      <Avatar url={top.url ?? top.key} name={top.name} size={112} on={data.thumbs} />
-      <p class="brand big name1" dir="auto" style:--w={longest(top.name)}>{top.name}</p>
+    <!-- Dressed as the store's staff pick: a VHS cover with poster rays behind the picture. -->
+    <div class="cover">
+      <div class="cover-band osd"><span>Staff pick</span><span>{data.label}</span></div>
+      <div class="cover-art">
+        <span class="halo"><Avatar url={top.url ?? top.key} name={top.name} size={140} on={data.thumbs} /></span>
+        <span class="no1 stk"><span class="s-sm">No.</span><b>1</b></span>
+      </div>
+      <p class="brand cover-name" dir="auto" style:--w={longest(top.name)}>{top.name}</p>
+      <div class="cover-stats">
+        <div><b>{num(top.count)}</b><span>plays</span></div>
+        <div><b>{pct(top.count / Math.max(1, r.totals.long))}</b><span>of your videos</span></div>
+        <div><b>{fmt.date(top.first).split(" ").slice(1).join(" ")}</b><span>{newThisYear ? "new this year" : "watching since"}</span></div>
+      </div>
     </div>
-    <div class="row">
-      <div class="lab tilt-l"><p class="brand mid">{num(top.count)}</p><p class="cap">plays</p></div>
-      <div class="stk sticker tilt-r" style="background:var(--label);color:var(--case)"><b class="s-lg">{pct(top.count / Math.max(1, r.totals.long))}</b><span class="s-sm">of your<br />videos</span></div>
-    </div>
-    <p class="body-lg">{newThisYear ? `New this year: you first watched them on ${fmt.date(top.first)}.` : `Watching since ${fmt.date(top.first)}.`}</p>
 
   {:else if slide.kind === "rewatch" && r.rewatched[0]}
     {@const v = r.rewatched[0]}
@@ -236,12 +241,18 @@
   {:else if slide.kind === "discover"}
     <p class="hand lead">New on your shelf</p>
     <p class="brand hero" style="--n:{num(r.totals.newChannels).length}" use:countUp={{ to: r.totals.newChannels }}>{num(r.totals.newChannels)}</p>
-    <p class="body-lg">creators you watched for the first time this year. The ones that stuck:</p>
-    <div class="labels">
+    <p class="body-lg">creators you watched for the first time this year.</p>
+    <p class="osd arrivals-k">New arrivals that stuck</p>
+    <ol class="arrivals">
       {#each r.discoveries.slice(0, 3) as c, i}
-        <div class="lab {i % 2 ? 'tilt-r indent' : 'tilt-l'} kv"><Avatar url={c.url ?? c.key} name={c.name} size={40} on={data.thumbs} /><p class="hand title" dir="auto">{c.name}</p><p class="brand kv-n">{num(c.count)}</p></div>
+        <li class="arrival" style:--d="{250 + i * 120}ms">
+          <span class="new-tag osd">New</span>
+          <Avatar url={c.url ?? c.key} name={c.name} size={46} on={data.thumbs} />
+          <span class="ar-label"><span class="ar-name" dir="auto">{c.name}</span><span class="ar-since">since {fmt.day(c.first)}</span></span>
+          <span class="ar-n"><b>{num(c.count)}</b><span class="osd">plays</span></span>
+        </li>
       {/each}
-    </div>
+    </ol>
 
   {:else if slide.kind === "loyal" && r.loyal[0]}
     {@const c = r.loyal[0]}
@@ -383,6 +394,36 @@
   .tile-name { font-size: 14px; font-weight: 800; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
   .tile-n { font-size: 11px; color: var(--sticker); }
   @media (prefers-reduced-motion: no-preference) { .tile { animation: slap 0.45s var(--ease-out) both; animation-delay: var(--d); } }
+  .cover { background: var(--case); color: var(--paper); border-radius: 10px; padding: 12px; display: grid; gap: 12px; box-shadow: 0 0 0 5px var(--paper), 0 18px 34px rgb(0 0 0 / 0.3); rotate: -1.2deg; margin: 4px 6px; }
+  .cover-band { display: flex; justify-content: space-between; font-size: 12px; color: var(--sticker); }
+  .cover-art {
+    position: relative; display: grid; place-items: center; height: min(30cqh, 220px); border-radius: 6px; overflow: hidden;
+    background: repeating-conic-gradient(from 0deg at 50% 55%, var(--signal) 0 9deg, #3a46e8 9deg 18deg);
+  }
+  .halo { display: grid; border-radius: 50%; box-shadow: 0 0 0 6px var(--sticker); }
+  .no1 { position: absolute; top: 10px; right: 10px; width: 76px; height: 76px; border-radius: 50%; background: var(--label); color: var(--case); transform: rotate(10deg); box-shadow: 0 6px 14px rgb(0 0 0 / 0.3); }
+  .no1 b { font-size: 34px; line-height: 0.9; }
+  .cover-name { font-size: min(clamp(30px, 10cqw, 44px), calc(130cqw / var(--w, 6))); color: var(--sticker); line-height: 1; text-wrap: balance; overflow-wrap: anywhere; }
+  .cover-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid rgb(247 247 242 / 0.2); padding-top: 10px; }
+  .cover-stats div { display: grid; grid-template-rows: auto auto; align-content: start; gap: 3px; padding: 0 8px; min-width: 0; }
+  .cover-stats div + div { border-left: 1px solid rgb(247 247 242 / 0.2); }
+  .cover-stats b { font-family: var(--f-brand); font-style: italic; font-weight: 900; font-size: clamp(16px, 5.4cqw, 22px); line-height: 1.05; white-space: nowrap; }
+  .cover-stats span { font-size: 12px; font-weight: 600; opacity: 0.8; }
+  .arrivals-k { font-size: 12px; margin-top: 4px; }
+  .arrivals { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .arrival { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; background: var(--case); color: var(--paper); border-radius: 6px; padding: 8px 12px 8px 10px; box-shadow: 0 6px 14px rgb(0 0 0 / 0.25); }
+  .arrival:nth-child(2) { margin-left: 14px; }
+  .new-tag { position: absolute; top: -9px; left: -6px; background: var(--label); color: var(--case); font-size: 10px; padding: 2px 6px; rotate: -6deg; }
+  .ar-label { display: grid; background: var(--paper); color: var(--case); padding: 5px 9px; min-width: 0; }
+  .ar-name { font-family: var(--f-hand); font-size: 21px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ar-since { font-size: 11px; font-weight: 700; opacity: 0.7; }
+  .ar-n { display: grid; justify-items: end; }
+  .ar-n b { font-family: var(--f-brand); font-style: italic; font-weight: 900; font-size: 24px; color: var(--sticker); line-height: 1; }
+  .ar-n .osd { font-size: 10px; opacity: 0.8; }
+  @media (prefers-reduced-motion: no-preference) {
+    .arrival { animation: slide-in 0.5s var(--ease-out) both; animation-delay: var(--d); }
+    .cover { animation: slap 0.5s var(--ease-out) both; }
+  }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .pair-item { display: grid; gap: 6px; align-content: start; }
   .pair-item .cap { margin-top: 6px; }
