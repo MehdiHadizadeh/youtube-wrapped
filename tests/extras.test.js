@@ -101,3 +101,14 @@ test("a quick play right before a Short counts as a Short, a long one after it d
   assert.equal(r.shortsFeed.plays, 2);
   assert.equal(r.shortsFeed.certain, 1);
 });
+
+test("the longest sitting is the longest stretch of time, not the most plays", () => {
+  const recs = [];
+  // A burst: 12 plays two minutes apart (22 minutes).
+  for (let i = 0; i < 12; i++) recs.push(watch(`b${i}`.padEnd(11, "x"), new Date(Date.UTC(2026, 4, 1, 12, i * 2)).toISOString(), `Burst${i}`));
+  // An evening: 5 plays 25 minutes apart (100 minutes).
+  for (let i = 0; i < 5; i++) recs.push(watch(`e${i}`.padEnd(11, "y"), new Date(Date.UTC(2026, 4, 2, 19, 0) + i * 25 * 60000).toISOString(), "Evening"));
+  const r = analyze(recs, { timeZone: "UTC" }).perYear[2026];
+  assert.equal(r.sessions.longest.count, 5);
+  assert.equal(r.sessions.binges, 0);
+});

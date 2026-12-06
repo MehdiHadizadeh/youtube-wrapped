@@ -14,11 +14,12 @@ export type Pictures = { logos: (HTMLImageElement | null)[]; thumb: HTMLImageEle
 /** Which number the card leads with. */
 export type Stat = "plays" | "days" | "streak" | "night" | "shorts";
 export type CardOptions = { names: boolean; archetype: boolean; peak: boolean; pictures: boolean; stat: Stat };
-export type CardStyle = "top5" | "case" | "receipt" | "screen" | "wide";
+export type CardStyle = "top5" | "shelf" | "case" | "receipt" | "screen" | "wide";
 export type Swatch = "signal" | "label" | "sticker" | "case" | "paper";
 
 export const STYLES: { id: CardStyle; name: string; w: number; h: number }[] = [
   { id: "top5", name: "Top creators", w: 1080, h: 1920 },
+  { id: "shelf", name: "Tape shelf", w: 1080, h: 1920 },
   { id: "case", name: "Tape case", w: 1080, h: 1920 },
   { id: "receipt", name: "Rental receipt", w: 1080, h: 1920 },
   { id: "screen", name: "VCR screen", w: 1080, h: 1920 },
@@ -282,9 +283,7 @@ function drawCase(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
     const g = genreLines(ctx, d.archetype.name, maxW, 112);
     brand(ctx, g.size);
     for (const l of g.lines) { y += g.size * 0.95; ctx.fillText(l, X, y); }
-    plain(ctx, `700 34px ${BODY}`); ctx.fillStyle = sw.ink;
-    for (const l of wrap(ctx, d.archetype.line, maxW, 2)) { y += 46; ctx.fillText(l, X, y); }
-    y += 26;
+    y += 30;
   }
 
   const lineH = 74;
@@ -499,10 +498,13 @@ function drawWide(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
   const rx = Lb.x + Lb.w - 420;
   if (o.names) {
     plain(ctx, `400 22px ${OSD}`, 2); ctx.fillStyle = C.mute; ctx.fillText("STARRING", rx, Lb.y + 50);
-    plain(ctx, `400 38px ${HAND}`); ctx.fillStyle = C.case;
-    f.top.slice(0, 4).forEach((c, i) => ctx.fillText(ellipsize(ctx, `${i + 1} ${c.name}`, 390), rx, Lb.y + 100 + i * 48));
+    f.top.slice(0, 4).forEach((c, i) => {
+      const yy = Lb.y + 100 + i * 48;
+      if (o.pictures) logoDisc(ctx, pics.logos[i] ?? null, c.name, rx + 16, yy - 12, 30, C.case);
+      plain(ctx, `400 38px ${HAND}`); ctx.fillStyle = C.case;
+      ctx.fillText(ellipsize(ctx, o.pictures ? c.name : `${i + 1} ${c.name}`, o.pictures ? 340 : 390), o.pictures ? rx + 46 : rx, yy);
+    });
   }
-  if (o.pictures && f.top[0]) logoDisc(ctx, pics.logos[0] ?? null, f.no1, rx - 78, Lb.y + 112, 96, C.case);
 
   // Window with two reels; the most-played video sits to its left.
   const wy = Lb.y + Lb.h + 40, ww = 380, wx = B.x + 330;
@@ -589,7 +591,73 @@ function drawTop5(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, 
   plain(ctx, `400 24px ${OSD}`); ctx.textAlign = "right"; ctx.fillText("BE KIND, REWIND", R, H - 82); ctx.textAlign = "left";
 }
 
-const RENDERERS: Record<CardStyle, typeof drawCase> = { top5: drawTop5, case: drawCase, receipt: drawReceipt, screen: drawScreen, wide: drawWide };
+function drawShelf(ctx: Ctx, W: number, H: number, d: StoryData, o: CardOptions, pics: Pictures, sw: (typeof SWATCHES)[Swatch]) {
+  const f = facts(d);
+  const h = headline(d, o.stat);
+  const M = 90, R = W - M;
+  ctx.fillStyle = sw.field; ctx.fillRect(0, 0, W, H);
+  if (sw.field !== C.paper) scanlines(ctx, 0, 0, W, H, sw.ink === C.paper ? 0.045 : 0.03);
+
+  ctx.fillStyle = sw.ink;
+  plain(ctx, `400 32px ${OSD}`, 2); ctx.fillText("YOUTUBE WRAPPED", M, 128);
+  ctx.textAlign = "right"; ctx.fillText(f.label, R, 128); ctx.textAlign = "left";
+  fit(ctx, "My tape shelf", R - M, 132, (s) => brand(ctx, s)); ctx.fillText("My tape shelf", M, 264);
+
+  // The cabinet: a dark back wall framed in black, with a plank the tapes stand on.
+  const cx0 = M - 24, cx1 = R + 24, cy0 = 340, plank = 1500;
+  ctx.fillStyle = "rgba(0,0,0,0.3)"; ctx.fillRect(cx0 + 10, cy0 + 16, cx1 - cx0, plank + 52 - cy0);
+  ctx.fillStyle = C.case; ctx.fillRect(cx0, cy0, cx1 - cx0, plank + 46 - cy0);
+  ctx.fillStyle = "#1b1b22"; ctx.fillRect(cx0 + 18, cy0 + 18, cx1 - cx0 - 36, plank - cy0 - 18);
+  ctx.fillStyle = "#2c2c34"; ctx.fillRect(cx0, plank, cx1 - cx0, 8);
+
+  const tapes = f.top.slice(0, 5);
+  const n = Math.max(1, tapes.length), gap = 14, bw = (R - M - gap * (n - 1)) / n, bh = 1020;
+  tapes.forEach((c, i) => {
+    const x = M + i * (bw + gap), lift = i === 0 ? 70 : 0, y = plank - bh - lift;
+    const tone = toneOf(c.name);
+    // Number one sticks up, half pulled off the shelf.
+    rotated(ctx, x + bw / 2, y + bh, 0, () => {
+      ctx.translate(-bw / 2, -bh);
+      ctx.fillStyle = "rgba(0,0,0,0.35)"; ctx.fillRect(8, 10, bw, bh);
+      ctx.fillStyle = "#0e0e13"; ctx.beginPath(); ctx.roundRect(0, 0, bw, bh, 10); ctx.fill();
+      // Colour band with the creator's picture.
+      ctx.fillStyle = o.names ? tone.bg : "#2c2c34"; ctx.beginPath(); ctx.roundRect(0, 0, bw, 170, [10, 10, 0, 0]); ctx.fill();
+      if (o.names) logoDisc(ctx, o.pictures ? pics.logos[i] ?? null : null, c.name, bw / 2, 88, Math.min(116, bw - 40), C.paper);
+      else { ctx.fillStyle = C.paper; ctx.textAlign = "center"; brand(ctx, 80); ctx.fillText("?", bw / 2, 116); ctx.textAlign = "left"; }
+      // Rank.
+      ctx.fillStyle = i === 0 ? C.sticker : C.paper; ctx.textAlign = "center"; brand(ctx, 92); ctx.fillText(String(i + 1), bw / 2 - 4, 278); ctx.textAlign = "left";
+      // Paper label with the name written up the spine.
+      const lx = 22, lw = bw - 44, ly = 310, lh = bh - 470;
+      ctx.fillStyle = C.paper; ctx.fillRect(lx, ly, lw, lh);
+      ctx.fillStyle = sw.field === C.paper ? C.signal : sw.field; ctx.fillRect(lx, ly + lh - 14, lw, 14);
+      ctx.save();
+      ctx.translate(lx + lw / 2, ly + lh - 34);
+      ctx.rotate(-Math.PI / 2);
+      if (o.names) {
+        ctx.fillStyle = C.case;
+        const size = fit(ctx, c.name, lh - 60, Math.min(64, lw - 22), (s) => plain(ctx, `400 ${s}px ${HAND}`));
+        ctx.fillText(ellipsize(ctx, c.name, lh - 60), 0, size * 0.34);
+      } else { ctx.fillStyle = "#cfcfc4"; ctx.fillRect(0, -18, (lh - 60) * (0.85 - i * 0.1), 36); }
+      ctx.restore();
+      // Plays at the foot of the spine.
+      ctx.textAlign = "center";
+      ctx.fillStyle = C.sticker; brand(ctx, 46); ctx.fillText(num(c.count), bw / 2, bh - 86);
+      ctx.fillStyle = C.paper; plain(ctx, `400 20px ${OSD}`, 2); ctx.fillText("PLAYS", bw / 2, bh - 50);
+      ctx.textAlign = "left";
+    });
+  });
+
+  // Footer: the lead number and the genre, then the address.
+  const fy = H - 150;
+  ctx.fillStyle = sw.ink; brand(ctx, 64); ctx.fillText(h.big, M, fy);
+  const bwid = ctx.measureText(h.big).width;
+  plain(ctx, `400 28px ${OSD}`, 2); ctx.fillText(h.unit, M + bwid + 22, fy - 6);
+  if (o.archetype) { ctx.fillStyle = sw.accent; ctx.textAlign = "right"; fit(ctx, d.archetype.name, R - M - bwid - 340, 56, (s) => brand(ctx, s)); ctx.fillText(d.archetype.name, R, fy); ctx.textAlign = "left"; }
+  plain(ctx, `700 28px ${BODY}`); ctx.fillStyle = sw.ink; ctx.fillText(SITE, M, H - 80);
+  plain(ctx, `400 24px ${OSD}`); ctx.textAlign = "right"; ctx.fillText("BE KIND, REWIND", R, H - 82); ctx.textAlign = "left";
+}
+
+const RENDERERS: Record<CardStyle, typeof drawCase> = { top5: drawTop5, shelf: drawShelf, case: drawCase, receipt: drawReceipt, screen: drawScreen, wide: drawWide };
 
 export function drawCard(canvas: HTMLCanvasElement, d: StoryData, o: CardOptions, pics: Pictures, style: CardStyle = "case", swatch: Swatch = "signal") {
   const spec = STYLES.find((s) => s.id === style)!;
@@ -603,6 +671,7 @@ export function drawCard(canvas: HTMLCanvasElement, d: StoryData, o: CardOptions
     // Each style has one empty spot for the stamp, away from the numbers and names.
     const spot: Record<CardStyle, [number, number]> = {
       top5: [spec.w - 230, 420],
+      shelf: [spec.w - 250, 1620],
       case: [spec.w - 300, spec.h - 500],
       receipt: [spec.w / 2 - 120, spec.h - 52],
       screen: [spec.w - 260, spec.h - 230],

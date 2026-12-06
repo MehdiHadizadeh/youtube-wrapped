@@ -8,8 +8,8 @@ Your year on YouTube, played back like a rental tape. Drop your Google Takeout e
 
 ## What you get
 
-- **A story in four acts.** How much you watched and the days you showed up, your hour of the night, your longest sitting, the Shorts scroll, the ads you sat through, the creators on your shelf, the video you kept coming back to, and the genre that sums you up.
-- **Five share cards.** Top creators, tape case, rental receipt, VCR screen (1080 × 1920, for Stories) and a wide cassette label (1200 × 630, for posts). Five colours, and a choice of which number leads: plays, days, streak, night share or Shorts.
+- **A story in four acts.** How much you watched and the days you showed up, your hour of the night, the Shorts scroll, the ads you sat through, the creators on your shelf, the video you kept coming back to, and the genre that sums you up.
+- **Six share cards.** Top creators, tape shelf, tape case, rental receipt, VCR screen (1080 × 1920, for Stories) and a wide cassette label (1200 × 630, for posts). Five colours, and a choice of which number leads: plays, days, streak, night share or Shorts.
 - **Save any slide.** Every slide in the story can be saved or shared as an image, with the site's address on it.
 - **Every year on the tape.** Pick a single year or all time; switch between them from the card page.
 
@@ -53,7 +53,6 @@ Every number is a count from your own file. Takeout lists what you opened and wh
 | --- | --- |
 | Plays and days | Watch entries, counted per calendar year in your own time zone. For streaks and the day grid, a viewing day runs 05:00 to 04:59, so a 1 AM video belongs to the evening before. |
 | Your hour | The busiest weekday and hour. |
-| Longest sitting | Regular videos with under 30 minutes between plays. Shorts don't count. |
 | Shorts | Takeout doesn't mark Shorts, so this is an estimate (see below). |
 | Ads | Entries Takeout marks "From Google Ads". |
 | Top creators, rewatches, new creators | Counted on regular videos only, so a Shorts feed doesn't pick your favourites. |

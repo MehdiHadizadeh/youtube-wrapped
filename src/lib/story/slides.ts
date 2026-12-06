@@ -3,7 +3,7 @@ import { archetypeOf } from "../core/extras.js";
 
 export type Field = "signal" | "label" | "sticker" | "case";
 export type SlideKind =
-  | "year" | "grid" | "first" | "hour" | "binge" | "shorts" | "months" | "years" | "ads"
+  | "year" | "grid" | "first" | "hour" | "shorts" | "months" | "years" | "ads"
   | "shelf" | "topone" | "rewatch" | "discover" | "loyal" | "search" | "verdict";
 export type Slide = { kind: SlideKind; field: Field; act: number };
 export type Scope = number | "all";
@@ -13,7 +13,7 @@ export type StoryData = {
   /** "2026" or "all time", for labels. */
   label: string;
   report: Report;
-  archetype: { id: string; name: string; rule: string; line: string; facts: string[] };
+  archetype: { id: string; name: string; rule: string; line: string; facts: string[]; scores?: { id: string; name: string; value: number }[] };
   search: SearchYear | null;
   /** Plays per year, for the all-time story. */
   years: { year: number; plays: number }[];
@@ -41,12 +41,12 @@ export function buildStory(
   push("year", "signal", 1);
   push("grid", "signal", 1, !all && r.daily.length >= 14);
   push("first", "signal", 1, !!r.firstPlay);
-  // Act 2, habits: when, how long, how you scrolled; the ads close it like an intermission.
+  // Act 2, habits: when you watched and how you scrolled; the ads close it like an intermission.
+  // There is no "longest sitting": Takeout records when a video started, not how long it ran.
   push("hour", "label", 2, !!r.peak && r.totals.videos >= 20);
   // The day grid already shows the months; the month chart only stands in when there is no grid.
   push("months", "label", 2, !all && r.daily.length < 14 && r.volume.filter((m) => m.count > 0).length >= 3);
   push("years", "label", 2, all && years.length >= 2);
-  push("binge", "label", 2, (r.sessions.longest?.count ?? 0) >= 6);
   push("shorts", "label", 2, r.shortsFeed.plays >= 30);
   push("ads", "case", 2, r.ads.count >= 10);
   // Act 3, people: newcomers, then the shelf from 5 to 2 with number one held back, then the reveal.

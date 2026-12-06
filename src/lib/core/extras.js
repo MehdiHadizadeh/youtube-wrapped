@@ -114,9 +114,9 @@ export const ARCHETYPES = [
     line: (r) => `${n(r.totals.channels)} different creators, ${n(r.totals.newChannels)} of them new.`,
   },
   {
-    id: "binge", name: "Binge Pilot", rule: "Scored on sittings of 20 or more videos per active week (none is typical, one a week is the top).",
+    id: "binge", name: "Binge Pilot", rule: "Scored on stretches where you kept starting regular videos, never more than 30 minutes apart, for two hours or more, per active week (none is typical, one a week is the top).",
     score: (s) => scale(s.binge, 0, 1),
-    line: (r) => `${n(r.sessions.binges)} sittings of 20+ videos. The longest ran ${r.sessions.longest?.count ?? 0} in a row.`,
+    line: (r) => `${n(r.sessions.binges)} times you kept pressing play for two hours or more.`,
   },
   {
     id: "regular", name: "Daily Regular", rule: "Scored on the share of days in your file with at least one play (50% is typical, 95% is the top).",
@@ -172,5 +172,7 @@ export function archetypeOf(report) {
     rule: pair ? `${first.a.rule} Close second: ${second.a.rule}` : first.a.rule,
     line: first.a.line(report, s),
     facts,
+    // The strongest habits on a 0 to 100 scale, so the story can show how the genre was picked.
+    scores: ranked.slice(0, 4).filter((x) => x.v > 0).map((x) => ({ id: x.a.id, name: x.a.name, value: Math.round(x.v * 100) })),
   };
 }

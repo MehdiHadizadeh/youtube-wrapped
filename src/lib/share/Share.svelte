@@ -233,16 +233,6 @@
     font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
   .chip.on { background: var(--paper); color: var(--case); border-color: var(--paper); }
-  .private { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; font-size: 14px; font-weight: 700; color: var(--paper); }
-  .private small { display: block; font-size: 12px; font-weight: 500; color: rgb(247 247 242 / 0.7); }
-  .private input {
-    appearance: none; flex: none; width: 44px; height: 26px; border-radius: 13px; margin: 0; cursor: pointer;
-    background: var(--case-2); box-shadow: inset 0 0 0 1.5px rgb(247 247 242 / 0.35); position: relative;
-  }
-  .private input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); transition: translate 0.15s; }
-  .private input:checked { background: var(--sticker); box-shadow: none; }
-  .private input:checked::after { translate: 18px 0; background: var(--case); }
-  .private input:focus-visible { outline: 3px solid var(--sticker); outline-offset: 2px; }
   .chip:has(input:focus-visible) { outline: 3px solid var(--sticker); outline-offset: 2px; }
   .actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 10px; margin-top: 2px; }
   .actions button {

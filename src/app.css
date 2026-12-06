@@ -92,3 +92,7 @@ button { cursor: pointer; }
 
 .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 bdi { unicode-bidi: isolate; }
+
+/* Screens still scroll on short phones, but without a desktop scrollbar breaking the frame. */
+.home, .sheet, .ready, .share, .loading { scrollbar-width: none; }
+.home::-webkit-scrollbar, .sheet::-webkit-scrollbar, .ready::-webkit-scrollbar, .share::-webkit-scrollbar, .loading::-webkit-scrollbar { display: none; }
