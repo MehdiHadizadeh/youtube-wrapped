@@ -1,18 +1,21 @@
 /// <reference lib="webworker" />
 // Reads a Takeout export (ZIP parts, .tgz, loose files) and analyses it. Runs off the
-// main thread; nothing here touches the network.
-import { ZipReader, BlobReader, TextWriter, configure } from "@zip.js/zip.js";
-import { parseWatchHistory } from "../core/takeout.js";
-import { analyze, classifyEntry } from "../core/analysis.js";
+// main thread; nothing here touches the network. Every file is streamed: no file is ever
+// held whole in memory, so there is no size limit beyond time.
+import { ZipReader, BlobReader, configure } from "@zip.js/zip.js";
+import { analyze } from "../core/analysis.js";
 import { sniffFile, summariseSearches } from "../core/extras.js";
+import { htmlRecords, jsonRecords, dedupe } from "../core/stream.js";
 import type { WorkerIn, WorkerOut, Found } from "./types";
 
 configure({ useWebWorkers: false });
 
-const MAX_TEXT = 400 * 1024 * 1024;
+const SNIFF = 400_000;
 const post = (m: WorkerOut) => (self as unknown as Worker).postMessage(m);
 
-type Text = { name: string; text: string };
+/** One file to read: its bytes arrive in chunks. */
+type Source = { name: string; size: number; chunks: AsyncIterable<Uint8Array> };
+
 let watchRecords: any[] = [];
 let searchRecords: any[] = [];
 let subscriptions = 0;
@@ -21,103 +24,196 @@ function interesting(name: string) {
   return /\.(html?|json|csv)$/i.test(name) && !/__MACOSX\//.test(name);
 }
 
-async function* textsFromZip(file: File): AsyncGenerator<Text> {
+/** Chunks of a stream; leaving early cancels it. */
+async function* chunksOf(stream: ReadableStream<Uint8Array>) {
+  const reader = stream.getReader();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      yield value;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
+async function* sourcesFromZip(file: File): AsyncGenerator<Source> {
   const reader = new ZipReader(new BlobReader(file));
   try {
     for (const entry of await reader.getEntries()) {
-      if (entry.directory || !interesting(entry.filename) || entry.uncompressedSize > MAX_TEXT) continue;
+      if (entry.directory || !interesting(entry.filename)) continue;
       // Skip the big unrelated folders early: only YouTube files can carry history.
       if (!/youtube/i.test(entry.filename) && !/history|historial|verlauf|historique|تاریخچه/i.test(entry.filename)) continue;
-      post({ type: "progress", stage: "read", label: entry.filename.split("/").pop() ?? "" });
-      const text = await entry.getData!(new TextWriter());
-      yield { name: entry.filename, text };
+      const pipe = new TransformStream<Uint8Array, Uint8Array>();
+      // A reader that stops early cancels the pipe, which ends getData with an error.
+      const writing = entry.getData!(pipe.writable).catch(() => {});
+      yield { name: entry.filename, size: entry.uncompressedSize, chunks: chunksOf(pipe.readable) };
+      await writing;
     }
   } finally {
     await reader.close();
   }
 }
 
-/** Minimal streaming tar reader over a gzip stream; keeps only interesting text files. */
-async function* textsFromTgz(file: File): AsyncGenerator<Text> {
-  const stream = file.stream().pipeThrough(new DecompressionStream("gzip"));
-  const reader = stream.getReader();
-  let buf = new Uint8Array(0);
-  const need = async (n: number) => {
-    while (buf.length < n) {
-      const { value, done } = await reader.read();
-      if (done) return false;
-      const next = new Uint8Array(buf.length + value.length);
-      next.set(buf);
-      next.set(value, buf.length);
-      buf = next;
+/** Pulls exact byte counts out of a stream of chunks. */
+class Bytes {
+  private reader: ReadableStreamDefaultReader<Uint8Array>;
+  private rest: Uint8Array = new Uint8Array(0);
+  constructor(stream: ReadableStream<Uint8Array>) {
+    this.reader = stream.getReader();
+  }
+  /** Up to max bytes, or null at the end of the stream. */
+  async chunk(max: number): Promise<Uint8Array | null> {
+    if (!this.rest.length) {
+      const { value, done } = await this.reader.read();
+      if (done) return null;
+      this.rest = value;
     }
-    return true;
-  };
+    const out = this.rest.subarray(0, max);
+    this.rest = this.rest.subarray(out.length);
+    return out;
+  }
+  /** Exactly n bytes, or null if the stream ends first. */
+  async read(n: number): Promise<Uint8Array | null> {
+    const out = new Uint8Array(n);
+    for (let got = 0; got < n; ) {
+      const c = await this.chunk(n - got);
+      if (!c) return null;
+      out.set(c, got);
+      got += c.length;
+    }
+    return out;
+  }
+  async skip(n: number) {
+    while (n > 0) {
+      const c = await this.chunk(n);
+      if (!c) return;
+      n -= c.length;
+    }
+  }
+  cancel() {
+    this.reader.cancel().catch(() => {});
+  }
+}
+
+/** Streaming tar reader over a gzip stream; yields only the interesting files. */
+async function* sourcesFromTgz(file: File): AsyncGenerator<Source> {
+  const bytes = new Bytes(file.stream().pipeThrough(new DecompressionStream("gzip")));
   const dec = new TextDecoder();
   let longName: string | null = null;
-  while (await need(512)) {
-    const header = buf.subarray(0, 512);
-    if (header.every((b) => b === 0)) break;
-    const str = (a: number, l: number) => dec.decode(header.subarray(a, a + l)).replace(/\0.*$/s, "");
-    const size = parseInt(str(124, 12).trim() || "0", 8);
-    const type = str(156, 1);
-    let name = longName ?? (str(345, 155) ? `${str(345, 155)}/${str(0, 100)}` : str(0, 100));
-    longName = null;
-    const padded = Math.ceil(size / 512) * 512;
-    buf = buf.slice(512);
-    const keep = type === "L" || ((type === "0" || type === "") && interesting(name) && size <= MAX_TEXT);
-    if (keep) {
-      await need(size);
-      const body = dec.decode(buf.subarray(0, size));
-      if (type === "L") longName = body.replace(/\0.*$/s, "");
-      else {
-        post({ type: "progress", stage: "read", label: name.split("/").pop() ?? "" });
-        yield { name, text: body };
+  try {
+    for (;;) {
+      const header = await bytes.read(512);
+      if (!header || header.every((b) => b === 0)) return;
+      const str = (a: number, l: number) => dec.decode(header.subarray(a, a + l)).replace(/\0.*$/s, "");
+      const size = parseInt(str(124, 12).trim() || "0", 8);
+      const type = str(156, 1);
+      const name = longName ?? (str(345, 155) ? `${str(345, 155)}/${str(0, 100)}` : str(0, 100));
+      longName = null;
+      const pad = (512 - (size % 512)) % 512;
+      if (type === "L") {
+        longName = dec.decode((await bytes.read(size)) ?? new Uint8Array(0)).replace(/\0.*$/s, "");
+        await bytes.skip(pad);
+        continue;
       }
+      if (!((type === "0" || type === "") && interesting(name))) {
+        await bytes.skip(size + pad);
+        continue;
+      }
+      let left = size;
+      const chunks = (async function* () {
+        while (left > 0) {
+          const c = await bytes.chunk(left);
+          if (!c) return;
+          left -= c.length;
+          yield c;
+        }
+      })();
+      yield { name, size, chunks };
+      // Whatever the reader left unread, plus the padding.
+      await bytes.skip(left + pad);
     }
-    // Skip the (padded) body without holding it all.
-    let skip = padded;
-    while (skip > 0) {
-      if (buf.length === 0 && !(await need(1))) return;
-      const n = Math.min(skip, buf.length);
-      buf = buf.slice(n);
-      skip -= n;
-    }
+  } finally {
+    bytes.cancel();
   }
 }
 
-async function* textsFrom(files: File[]): AsyncGenerator<Text> {
+async function* sourcesFrom(files: File[]): AsyncGenerator<Source> {
   for (const f of files) {
     const n = f.name.toLowerCase();
-    if (n.endsWith(".zip")) yield* textsFromZip(f);
-    else if (n.endsWith(".tgz") || n.endsWith(".tar.gz")) yield* textsFromTgz(f);
-    else if (interesting(n) && f.size <= MAX_TEXT) {
-      post({ type: "progress", stage: "read", label: f.name });
-      yield { name: (f as any).webkitRelativePath || f.name, text: await f.text() };
+    if (n.endsWith(".zip")) yield* sourcesFromZip(f);
+    else if (n.endsWith(".tgz") || n.endsWith(".tar.gz")) yield* sourcesFromTgz(f);
+    else if (interesting(n)) yield { name: (f as any).webkitRelativePath || f.name, size: f.size, chunks: chunksOf(f.stream()) };
+  }
+}
+
+/** Decoded text of a source, reporting how far through it the reader is. */
+async function* textOf(s: Source): AsyncGenerator<string> {
+  const dec = new TextDecoder();
+  let done = 0;
+  let shown = 0;
+  for await (const c of s.chunks) {
+    done += c.length;
+    if (done - shown > 2 * 1024 * 1024) {
+      shown = done;
+      post({ type: "progress", stage: "parse", done, total: Math.max(done, s.size) });
+    }
+    const text = dec.decode(c, { stream: true });
+    if (text) yield text;
+  }
+  const tail = dec.decode();
+  if (tail) yield tail;
+}
+
+/** Reads the start of a source to decide what it is, then hands back the whole text. */
+async function sniff(s: Source) {
+  const text = textOf(s);
+  let head = "";
+  let ended = false;
+  while (head.length < SNIFF) {
+    const r = await text.next();
+    if (r.done) {
+      ended = true;
+      break;
+    }
+    head += r.value;
+  }
+  const kind = sniffFile(s.name, head) as Found["kind"] | null;
+  if (!kind) {
+    await text.return(undefined);
+    return null;
+  }
+  const all = (async function* () {
+    yield head;
+    if (!ended) yield* text;
+  })();
+  return { kind, text: all };
+}
+
+async function read(files: File[]) {
+  const found: Found[] = [];
+  for await (const s of sourcesFrom(files)) {
+    post({ type: "progress", stage: "read", label: s.name.split("/").pop() ?? "" });
+    const sniffed = await sniff(s);
+    if (!sniffed) continue;
+    const { kind, text } = sniffed;
+    found.push({ name: s.name.split("/").pop() ?? s.name, kind });
+    post({ type: "progress", stage: "found", found });
+    if (kind === "subscriptions") {
+      let csv = "";
+      for await (const t of text) csv += t;
+      subscriptions += Math.max(0, csv.trim().split(/\r?\n/).length - 1);
+      continue;
+    }
+    const into = kind === "watch" ? watchRecords : searchRecords;
+    const batches = /\.json$/i.test(s.name) ? jsonRecords(text) : htmlRecords(text);
+    for await (const batch of batches) {
+      for (const r of batch) into.push(r);
+      post({ type: "progress", stage: "count", count: watchRecords.length });
     }
   }
-}
-
-async function recordsOf(t: Text): Promise<any[]> {
-  if (/\.json$/i.test(t.name)) {
-    const data = JSON.parse(t.text);
-    return Array.isArray(data) ? data.filter((e) => e && typeof e.time === "string").map(classifyEntry) : [];
-  }
-  return parseWatchHistory(t.text, <any>{
-    onProgress: (done: number, total: number) => post({ type: "progress", stage: "parse", done, total }),
-  });
-}
-
-/** Same play exported twice (split archives, or HTML plus JSON) counts once. */
-function dedupe(records: any[]) {
-  const seen = new Set<string>();
-  return records.filter((r) => {
-    if (r.kind === "invalid") return true;
-    const key = `${r.entry.time}|${r.entry.titleUrl ?? r.entry.title}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  return found;
 }
 
 function run(timeZone: string) {
@@ -137,17 +233,7 @@ self.onmessage = async (e: MessageEvent<WorkerIn>) => {
     watchRecords = [];
     searchRecords = [];
     subscriptions = 0;
-    const found: Found[] = [];
-    for await (const t of textsFrom(msg.files)) {
-      const kind = sniffFile(t.name, t.text.slice(0, 400_000));
-      if (!kind) continue;
-      found.push({ name: t.name.split("/").pop() ?? t.name, kind });
-      post({ type: "progress", stage: "found", found });
-      if (kind === "subscriptions") subscriptions += Math.max(0, t.text.trim().split(/\r?\n/).length - 1);
-      else if (kind === "watch") watchRecords.push(...(await recordsOf(t)));
-      else searchRecords.push(...(await recordsOf(t)));
-      post({ type: "progress", stage: "count", count: watchRecords.length });
-    }
+    const found = await read(msg.files);
     watchRecords = dedupe(watchRecords);
     searchRecords = dedupe(searchRecords);
     if (!watchRecords.length) throw new Error(found.length ? "NO_WATCH" : "NOTHING");

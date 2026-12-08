@@ -1,6 +1,6 @@
 import { parseTakeoutDate } from "./dates.js";
 
-const CARD_START = '<div class="outer-cell';
+export const CARD_START = '<div class="outer-cell';
 const NAMED_ENTITIES = {
   amp: "&", lt: "<", gt: ">", quot: '"', apos: "'",
   nbsp: " ", ensp: " ", emsp: " ", thinsp: " ",
