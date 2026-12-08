@@ -12,6 +12,25 @@
     const files = [...(list ?? [])];
     if (files.length) onFiles(files);
   }
+
+  // A dropped folder (an unzipped Takeout) arrives as one empty entry; walk it for its files.
+  async function walk(entry: FileSystemEntry): Promise<File[]> {
+    if (entry.isFile) return [await new Promise<File>((res, rej) => (entry as FileSystemFileEntry).file(res, rej))];
+    const reader = (entry as FileSystemDirectoryEntry).createReader();
+    const out: File[] = [];
+    for (;;) {
+      const batch = await new Promise<FileSystemEntry[]>((res, rej) => reader.readEntries(res, rej));
+      if (!batch.length) return out;
+      for (const child of batch) for (const f of await walk(child)) out.push(f);
+    }
+  }
+
+  async function drop(dt: DataTransfer | null) {
+    const entries = [...(dt?.items ?? [])].map((i) => i.webkitGetAsEntry?.()).filter((e): e is FileSystemEntry => !!e);
+    if (!entries.some((e) => e.isDirectory)) return pick(dt?.files ?? null);
+    const files = (await Promise.all(entries.map(walk))).flat();
+    if (files.length) onFiles(files);
+  }
 </script>
 
 <section
@@ -20,7 +39,7 @@
   aria-labelledby="home-title"
   ondragover={(e) => { e.preventDefault(); dragging = true; }}
   ondragleave={() => (dragging = false)}
-  ondrop={(e) => { e.preventDefault(); dragging = false; pick(e.dataTransfer?.files ?? null); }}
+  ondrop={(e) => { e.preventDefault(); dragging = false; drop(e.dataTransfer); }}
 >
   <header class="osd bar"><span>Stop</span><span>Unofficial · {year}</span></header>
 
